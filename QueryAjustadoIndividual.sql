@@ -2,13 +2,22 @@ Select distinct
 p.numero_poliza as poliza,
 ca.numero_identificacion as dni_asegurado,
 si.siniestro_id as Siniestro,
-s2.Fecha_ultima_actualizacion as "Fecha apertura",
+s2.Fecha_Aviso_Siniestro,
+s2.Fecha_Apertura_Siniestro,
+s2.Fecha_Cierre_Siniestro,
+s2.Fecha_ultima_actualizacion as "Fecha ultima actualizacion",
 s2.Tipo_Estado_Siniestro_Cd as Estado,
 ca.nombre_completo as Asegurado,
-p.Fecha_Expedicion as Expedicion,
+p.Plan_Id,
+p.Fecha_Nueva_Primera_Vigencia as Expedicion,
+p.Fecha_Inicio_Primera_Vigencia,
 AG.codigo_op as CODAG,
 AG.nombre_agente as AGENTE,
+pl.Nombre_Tecnico,
 pl.Nombre_Comercial as Nombre_plan,
+epc.Amparo_Id,
+am2.Amparo_Desc as Amparo_Contratado,
+am1.Amparo_Desc as Amparo_Reclamado,
 si.Valor_Pagos as Valor_Pagado,
 psap.Forma_Pago_Txt as Medio_Pago
 from  mdb_seguros_colombia.v_siniestro_consolidado si
@@ -69,20 +78,22 @@ LEFT OUTER JOIN mdb_seguros_colombia.V_subsituacion_sini su1
           ON (s2.subsituacion_sini_id  = su1.subsituacion_sini_id)
 LEFT OUTER JOIN mdb_seguros_colombia.V_SINIESTROS_PAGOS_SAP psap
           ON (psap.Siniestro_Id = si.Siniestro_Id)
-where s2.Fecha_ultima_actualizacion >= DATE '2026-03-01'
-And       s2.Fecha_ultima_actualizacion < CURRENT_DATE + 1  
-And       r2.codigo_ramo_Op in ('081')  
-And lower(pl.Nombre_Comercial) like 'plan vive%'
-And exists (
-    Select 1
+INNER JOIN (
+    Select distinct A.Poliza_Certificado_Id, A.Amparo_Id
     From mdb_Seguros_Colombia.V_EVENTO_PROD_COBERTURA A
     Inner Join MDB_SEGUROS_COLOMBIA.V_PLAN_INDIVIDUAL D
         On D.Plan_Individual_Id = A.Plan_Individual_Id
     Inner Join MDB_SEGUROS_COLOMBIA.V_PRODUCTO PR
         On PR.Producto_Id = D.Producto_Id
-    Where A.Poliza_Certificado_Id = si.Poliza_Certificado_Id
-      And A.Tipo_Coaseguro_Cd <> 'C'
+    Where A.Tipo_Coaseguro_Cd <> 'C'
       And PR.Ramo_Id = 78
       And A.Amparo_Id = 64359
       And A.Mes_Id >= 202307
-)
+) epc
+  ON epc.Poliza_Certificado_Id = si.Poliza_Certificado_Id
+LEFT OUTER JOIN mdb_seguros_colombia.v_amparo am2
+  ON am2.amparo_id = epc.Amparo_Id
+where s2.Fecha_ultima_actualizacion >= DATE '2026-03-01'
+And       s2.Fecha_ultima_actualizacion < CURRENT_DATE + 1  
+And       r2.codigo_ramo_Op in ('081')  
+And lower(pl.Nombre_Comercial) like 'plan vive%';
