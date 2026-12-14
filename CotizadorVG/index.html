@@ -460,13 +460,14 @@
                     <div class="excel-upload-area">
                         <div class="excel-icon">&#128196;</div>
                         <h4>Archivo Excel (.xlsx)</h4>
-                        <p>El archivo debe contener exactamente 5 columnas:</p>
+                        <p id="textoColumnasExcel">El archivo debe contener exactamente 5 columnas:</p>
                         <ul class="excel-columnas">
                             <li><strong>Columna A:</strong> Documento del cliente</li>
                             <li><strong>Columna B:</strong> Tipo de asegurado</li>
                             <li><strong>Columna C:</strong> Edad (máximo 70 años)</li>
                             <li><strong>Columna D:</strong> Valor asegurado en Vida</li>
                             <li><strong>Columna E:</strong> Grupo (Preasignación de planes)</li>
+                            <li id="columnaExcelAseguradoPrincipal" hidden><strong>Columna F:</strong> Asegurado principal (documento del afiliado principal al que pertenece el parentesco)</li>
                         </ul>   
                         <input type="file" id="fileExcel" accept=".xlsx,.xls" style="display:none;" onchange="importarExcel(event)">
                         <div class="excel-acciones">

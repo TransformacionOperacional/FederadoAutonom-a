@@ -35,7 +35,7 @@ const CONFIG = {
         Mensual: { factor: 0.091, periodos: 12 },
         Trimestral: { factor: 0.267, periodos: 4 },
         Semestral: { factor: 0.522, periodos: 2 },
-        Anual: { factor: 0, periodos: 1 }
+        Anual: { factor: 1, periodos: 1 }
     },
     FACTORES_EDAD: {
         '18-25': 0.95,
@@ -639,6 +639,15 @@ function limitarValorAseguradoEnCampo(campo) {
 
 function esModalidadContributiva() {
     return ['Voluntaria (Contributiva)', 'Mixta (Contributiva)'].includes(estado.poliza.modalidadPlan);
+}
+
+// En pólizas voluntarias o mixtas el Excel incluye la columna F (Asegurado_Principal).
+function actualizarColumnasExcelSegunModalidad() {
+    const contributiva = esModalidadContributiva();
+    const texto = document.getElementById('textoColumnasExcel');
+    const columna = document.getElementById('columnaExcelAseguradoPrincipal');
+    if (texto) texto.textContent = `El archivo debe contener exactamente ${contributiva ? 6 : 5} columnas:`;
+    if (columna) columna.hidden = !contributiva;
 }
 
 function limitarValorAseguradoParaModalidad(valor) {
@@ -2055,14 +2064,16 @@ async function exportarAseguradosExcel() {
 
     const libro = new ExcelJS.Workbook();
     const hoja = libro.addWorksheet('Asegurados');
-    hoja.addRow(['Numero_Documento', 'Tipo_Asegurado', 'Edad', 'Valor_Asegurado_COP', 'Grupo']);
+    const incluirAseguradoPrincipal = esModalidadContributiva();
+    hoja.addRow(['Numero_Documento', 'Tipo_Asegurado', 'Edad', 'Valor_Asegurado_COP', 'Grupo', ...(incluirAseguradoPrincipal ? ['Asegurado_Principal'] : [])]);
     estado.asegurados.forEach(asegurado => {
         hoja.addRow([
             String(asegurado.numeroDocumento || ''),
             asegurado.tipoAsegurado || '',
             Number(asegurado.edad) || '',
             obtenerValorAseguradoBase(asegurado) || '',
-            asegurado.grupo || ''
+            asegurado.grupo || '',
+            ...(incluirAseguradoPrincipal ? [String(asegurado.aseguradoPrincipal || '')] : [])
         ]);
     });
 
@@ -2071,9 +2082,11 @@ async function exportarAseguradosExcel() {
         { width: 20 },
         { width: 8 },
         { width: 22 },
-        { width: 12 }
+        { width: 12 },
+        ...(incluirAseguradoPrincipal ? [{ width: 24 }] : [])
     ];
     hoja.getColumn(1).numFmt = '@';
+    if (incluirAseguradoPrincipal) hoja.getColumn(6).numFmt = '@';
     hoja.getColumn(4).numFmt = '#,##0';
     hoja.getRow(1).font = { bold: true };
     hoja.getRow(1).alignment = { horizontal: 'center' };
@@ -2662,8 +2675,8 @@ function obtenerDetalleFraccionamiento(formaPago = estado.poliza.formaPago) {
 }
 
 function calcularPrimaPorFormaPago(primaAnual, formaPago = estado.poliza.formaPago) {
-    const { factor, periodos } = obtenerDetalleFraccionamiento(formaPago);
-    return Math.round((primaAnual * (1 + factor) / periodos) * 100) / 100;
+    const { factor } = obtenerDetalleFraccionamiento(formaPago);
+    return Math.round((primaAnual * factor) * 100) / 100;
 }
 
 function formatearPrimaPorAsegurado(primaAnual, cantidadAsegurados) {
@@ -3591,6 +3604,7 @@ function setupEventListeners() {
             if (campo === 'modalidadPlan') {
                 const ajustes = aplicarLimiteVoluntariaAValoresExistentes();
                 actualizarValidacionEdadModal();
+                actualizarColumnasExcelSegunModalidad();
                 if (ajustes.length > 0) {
                     recalcularTodo();
                     mostrarResumenModificaciones({ ajustes });
@@ -4017,6 +4031,7 @@ function mostrarWizard() {
     mostrarSoloPantalla('mainContainer');
     actualizarBadgeFlujo();
     actualizarCampoPagoMensual();
+    actualizarColumnasExcelSegunModalidad();
     // Mostrar / ocultar paneles de modo en paso 2 (asegurados)
     // Para renovación, no se muestran paneles de carga ya que los datos vienen del sistema
     const panelSim   = document.getElementById('panelSimulacion');
@@ -4637,6 +4652,8 @@ function importarExcel(evento) {
             const columnaEdad = indiceColumna(['edad'], 2);
             const columnaValorAsegurado = indiceColumna(['valoraseguradocop', 'valorasegurado', 'valoraseguradovida'], 3);
             const columnaGrupo = indiceColumna(['grupo'], 4);
+            const exigeAseguradoPrincipal = esModalidadContributiva();
+            const columnaAseguradoPrincipal = indiceColumna(['aseguradoprincipal', 'documentoaseguradoprincipal'], 5);
 
             const nuevos = [];
             const errores = [];
@@ -4653,6 +4670,7 @@ function importarExcel(evento) {
                 const edadRaw = fila[columnaEdad];
                 const valorAseguradoRaw = fila[columnaValorAsegurado];
                 const grupoRaw = String(fila[columnaGrupo] ?? '').trim();
+                const aseguradoPrincipalRaw = String(fila[columnaAseguradoPrincipal] ?? '').trim();
 
                 if (!documento) { registrarError('', `Fila ${i + 1}: documento vacío`); continue; }
 
@@ -4706,6 +4724,9 @@ function importarExcel(evento) {
                     numeroDocumento: documento,
                     tipoAsegurado,
                     grupo,
+                    ...(exigeAseguradoPrincipal && {
+                        aseguradoPrincipal: tipoAsegurado === 'Afiliado principal' ? '' : aseguradoPrincipalRaw
+                    }),
                     nombreCompleto: `Asegurado ${documento}`,
                     edad,
                     sexo: 'Masculino',
@@ -4721,6 +4742,22 @@ function importarExcel(evento) {
                         valorAseguradoOriginal: valorAsegurado
                     })
                 });
+            }
+
+            // Pólizas voluntarias o mixtas: cada parentesco debe referenciar un Afiliado principal de la base.
+            if (exigeAseguradoPrincipal) {
+                const principales = new Set(nuevos.filter(item => item.tipoAsegurado === 'Afiliado principal').map(item => item.numeroDocumento));
+                for (let k = nuevos.length - 1; k >= 0; k--) {
+                    const item = nuevos[k];
+                    if (item.tipoAsegurado === 'Afiliado principal') continue;
+                    if (!item.aseguradoPrincipal) {
+                        registrarError(item.numeroDocumento, `Documento ${item.numeroDocumento}: Asegurado_Principal vacío. Indica el documento del Afiliado principal.`);
+                        nuevos.splice(k, 1);
+                    } else if (!principales.has(item.aseguradoPrincipal)) {
+                        registrarError(item.numeroDocumento, `Documento ${item.numeroDocumento}: el Asegurado_Principal (${item.aseguradoPrincipal}) no corresponde a un Afiliado principal de la base.`);
+                        nuevos.splice(k, 1);
+                    }
+                }
             }
 
             if (nuevos.length < CONFIG.REGLAS_COMPLEJIDAD.minAsegurados) {
@@ -4775,13 +4812,16 @@ async function descargarPlantillaExcel() {
     }
 
     // Datos de la plantilla: encabezados + filas de ejemplo
+    // En pólizas voluntarias o mixtas se agrega la columna F (Asegurado_Principal).
+    const incluirAseguradoPrincipal = esModalidadContributiva();
+    const columnaPrincipal = valor => (incluirAseguradoPrincipal ? [valor] : []);
     const datos = [
-        ['Numero_Documento', 'Tipo_Asegurado', 'Edad', 'Valor_Asegurado_COP', 'Grupo'],
-        ['1012345678', 'Afiliado principal', 28, 67000000, 'Grupo 1'],
-        ['1023456789', 'Conyugue', 35, 132000000, 'Grupo 2'],
-        ['1034567890', 'Hijos', 42, 36000000, 'Grupo 3'],
-        ['1045678901', 'Padres', 31, 216000000, 'Grupo 4'],
-        ['1056789012', 'Padrastos', 25, 48000000, 'Grupo 5']
+        ['Numero_Documento', 'Tipo_Asegurado', 'Edad', 'Valor_Asegurado_COP', 'Grupo', ...columnaPrincipal('Asegurado_Principal')],
+        ['1012345678', 'Afiliado principal', 28, 67000000, 'Grupo 1', ...columnaPrincipal('')],
+        ['1023456789', 'Conyugue', 35, 132000000, 'Grupo 2', ...columnaPrincipal('1012345678')],
+        ['1034567890', 'Hijos', 42, 36000000, 'Grupo 3', ...columnaPrincipal('1012345678')],
+        ['1045678901', 'Padres', 31, 216000000, 'Grupo 4', ...columnaPrincipal('1012345678')],
+        ['1056789012', 'Padrastos', 25, 48000000, 'Grupo 5', ...columnaPrincipal('1012345678')]
     ];
 
     const libro = new ExcelJS.Workbook();
@@ -4793,9 +4833,11 @@ async function descargarPlantillaExcel() {
         { width: 20 },
         { width: 8 },
         { width: 22 },
-        { width: 12 }
+        { width: 12 },
+        ...(incluirAseguradoPrincipal ? [{ width: 24 }] : [])
     ];
     hoja.getColumn(1).numFmt = '@';
+    if (incluirAseguradoPrincipal) hoja.getColumn(6).numFmt = '@';
     hoja.getColumn(4).numFmt = '"$" #,##0';
     hoja.getRow(1).font = { bold: true };
     hoja.getRow(1).alignment = { horizontal: 'center' };
@@ -4833,6 +4875,41 @@ async function descargarPlantillaExcel() {
         hoja.getCell(`E${fila}`).dataValidation = { ...hoja.getCell('E2').dataValidation };
     }
 
+    if (incluirAseguradoPrincipal) {
+        // Hoja auxiliar oculta: lista, sin vacíos, los documentos marcados como "Afiliado principal" en la hoja Asegurados.
+        // Columna B numera consecutivamente las filas que cumplen; columna A devuelve el documento n-ésimo.
+        // Solo usa funciones clásicas de Excel (sin AGGREGATE, que exige prefijo _xlfn en el archivo).
+        const listas = libro.addWorksheet('Listas');
+        listas.getCell('B1').value = 0;
+        for (let fila = 2; fila <= 1000; fila++) {
+            listas.getCell(`B${fila}`).value = {
+                formula: `IF(AND(Asegurados!$B${fila}="Afiliado principal",Asegurados!$A${fila}<>""),MAX($B$1:B${fila - 1})+1,"")`
+            };
+        }
+        for (let n = 1; n <= 999; n++) {
+            listas.getCell(`A${n}`).value = {
+                formula: `IFERROR(INDEX(Asegurados!$A$2:$A$1000,MATCH(${n},$B$2:$B$1000,0)),"")`
+            };
+        }
+        listas.state = 'hidden';
+        libro.calcProperties.fullCalcOnLoad = true;
+
+        hoja.getCell('F2').dataValidation = {
+            type: 'list',
+            allowBlank: true,
+            formulae: ['OFFSET(Listas!$A$1,0,0,MAX(1,SUMPRODUCT(--(LEN(Listas!$A$1:$A$999)>0))),1)'],
+            showErrorMessage: true,
+            errorStyle: 'stop',
+            errorTitle: 'Asegurado principal inválido',
+            error: 'Selecciona un documento de la lista. Solo aparecen los documentos registrados como Afiliado principal.',
+            promptTitle: 'Asegurado_Principal',
+            prompt: 'Selecciona el documento del Afiliado principal al que pertenece este parentesco. Déjalo vacío para los Afiliados principales.'
+        };
+        for (let fila = 3; fila <= 1000; fila++) {
+            hoja.getCell(`F${fila}`).dataValidation = { ...hoja.getCell('F2').dataValidation };
+        }
+    }
+
     const guia = libro.addWorksheet('Guía de uso');
     guia.mergeCells('A1:B1');
     guia.getCell('A1').value = 'GUÍA DE USO - PLANTILLA DE ASEGURADOS';
@@ -4858,7 +4935,8 @@ async function descargarPlantillaExcel() {
         ['Tipo_Asegurado', `Seleccione una opción de la lista desplegable: ${CONFIG.TIPO_ASEGURADO.join(', ')}.`],
         ['Edad', `Ingrese la edad en números enteros. La edad mínima depende del tipo de asegurado y la modalidad; el máximo permitido es de ${CONFIG.EDAD_MAXIMA_ASEGURADO} años.`],
         ['Valor_Asegurado_COP', 'Ingrese únicamente el valor asegurado en pesos colombianos como un número mayor que cero. No escriba el símbolo $ ni texto.'],
-        ['Grupo', `Seleccione una opción de la lista desplegable (${CONFIG.GRUPOS_ASIGNACION.join(', ')}). El grupo sirve como referencia para la preasignación de planes.`]
+        ['Grupo', `Seleccione una opción de la lista desplegable (${CONFIG.GRUPOS_ASIGNACION.join(', ')}). El grupo sirve como referencia para la preasignación de planes.`],
+        ...(incluirAseguradoPrincipal ? [['Asegurado_Principal', 'Seleccione de la lista el documento del Afiliado principal al que pertenece el parentesco. La lista muestra únicamente los documentos registrados como "Afiliado principal" en la columna Numero_Documento. Para los Afiliados principales deje la celda vacía.']] : [])
     ].forEach(fila => guia.addRow(fila));
 
     guia.addRow([]);
@@ -4868,7 +4946,7 @@ async function descargarPlantillaExcel() {
     guia.getCell(`A${filaNotas}`).font = { bold: true, color: { argb: 'FFFFFFFF' } };
     guia.getCell(`A${filaNotas}`).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4472C4' } };
     [
-        'Use una fila por cada asegurado y diligencie las cinco columnas.',
+        `Use una fila por cada asegurado y diligencie las ${incluirAseguradoPrincipal ? 'seis' : 'cinco'} columnas.`,
         'No cambie los nombres ni el orden de las columnas de la hoja "Asegurados".',
         'Las filas de ejemplo se pueden reemplazar o eliminar antes de ingresar la información real.',
         'Asigne el grupo correspondiente a cada asegurado; el cotizador acepta únicamente Grupo 1 a Grupo 5.'
@@ -4881,7 +4959,7 @@ async function descargarPlantillaExcel() {
     });
 
     guia.columns = [{ width: 30 }, { width: 100 }];
-    for (let fila = 5; fila <= 9; fila++) {
+    for (let fila = 5; fila <= (incluirAseguradoPrincipal ? 10 : 9); fila++) {
         guia.getRow(fila).alignment = { vertical: 'middle', wrapText: true };
         guia.getRow(fila).height = 42;
         if (fila % 2 === 1) {
