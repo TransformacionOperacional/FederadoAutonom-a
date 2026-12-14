@@ -726,6 +726,12 @@ function extraerFilasCotizaciones(datos) {
     return Array.isArray(origen) ? origen.filter(fila => fila && typeof fila === 'object') : [];
 }
 
+// ID del documento (ítem de la lista de SharePoint): la consulta de cotizaciones lo retorna en la columna PdfBase64.
+function obtenerIdDocumentoCotizacion(fila) {
+    const clave = Object.keys(fila).find(k => k.toLowerCase() === 'pdfbase64');
+    return clave ? fila[clave] : '';
+}
+
 function formatearFechaCreacionCotizacion(valor) {
     if (!valor) return '—';
     const fecha = new Date(valor);
@@ -745,7 +751,7 @@ function renderizarCotizacionesUsuario(filas) {
             <td>${Number.isFinite(prima) ? formatearDinero(prima) : '—'}</td>
             <td>${escaparHTML(fila.NumeroAsegurados ?? '—')}</td>
             <td>${formatearFechaCreacionCotizacion(fila.FechaCreacion)}</td>
-            <td class="col-accion"><button class="btn btn-primary btn-small" type="button" data-id-cotizacion="${escaparHTML(fila.IdCotizacion)}">Descargar PDF</button></td>
+            <td class="col-accion"><button class="btn btn-primary btn-small" type="button" data-id-documento="${escaparHTML(obtenerIdDocumentoCotizacion(fila))}">Descargar PDF</button></td>
         </tr>`;
     }).join('');
     contenedor.innerHTML = `<table class="tabla-polizas-resultados">
@@ -753,8 +759,8 @@ function renderizarCotizacionesUsuario(filas) {
         <tbody>${celdas}</tbody>
     </table>`;
     contenedor.style.display = 'block';
-    contenedor.querySelectorAll('button[data-id-cotizacion]').forEach(boton => {
-        boton.addEventListener('click', () => consultarCotizacionPdf(boton.dataset.idCotizacion, boton));
+    contenedor.querySelectorAll('button[data-id-documento]').forEach(boton => {
+        boton.addEventListener('click', () => consultarCotizacionPdf(boton.dataset.idDocumento, boton));
     });
 }
 
@@ -834,7 +840,7 @@ function extraerPdfDeRespuesta(datos) {
         const clave = Object.keys(origen).find(k => claves.includes(k.toLowerCase()));
         return clave ? origen[clave] : null;
     };
-    const base64 = buscar('pdfbase64', 'contenido', 'base64', 'contenidobase64');
+    const base64 = buscar('archivobase64', 'pdfbase64', 'contenido', 'base64', 'contenidobase64');
     const nombre = buscar('nombrearchivo', 'pdfnombrearchivo', 'nombre', 'filename');
     if (!base64 || typeof base64 !== 'string') return null;
     return { nombre: nombre || 'Cotizacion.pdf', base64 };
@@ -848,31 +854,36 @@ function base64ABlobPdf(base64) {
     return new Blob([bytes], { type: 'application/pdf' });
 }
 
-async function consultarCotizacionPdf(idCotizacion, boton) {
+async function consultarCotizacionPdf(idDocumento, boton) {
     const mostrarMensaje = mostrarMensajeConsultaCotizacion;
 
-    if (!/^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$/.test(String(idCotizacion || '').trim())) {
-        mostrarMensaje('La cotización seleccionada no tiene un ID válido.');
+    const idTexto = String(idDocumento ?? '').trim();
+    if (!/^\d+$/.test(idTexto)) {
+        mostrarMensaje('La cotización seleccionada no tiene un ID de documento válido.');
         return;
     }
-    idCotizacion = String(idCotizacion).trim();
 
     mostrarMensaje('');
     boton.disabled = true;
     const textoOriginal = boton.textContent;
     boton.textContent = 'Consultando...';
+    mostrarCargando('Consultando el documento, por favor espera...');
     try {
         const respuesta = await fetch(API_CONSULTAR_COTIZACION, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-            body: JSON.stringify({ idCotizacion })
+            body: JSON.stringify({ idDocumento: Number(idTexto) })
         });
         if (!respuesta.ok) {
             const detalle = await respuesta.text().catch(() => '');
-            console.error(`Consulta de cotización HTTP ${respuesta.status}`, detalle);
-            throw new Error(respuesta.status === 400 ? 'La solicitud no es válida.' : 'No se encontró la cotización o el servicio no respondió.');
+            console.error(`Consulta de documento HTTP ${respuesta.status}`, detalle);
+            throw new Error(respuesta.status === 400 ? 'La solicitud no es válida.' : 'No se encontró el documento o el servicio no respondió.');
         }
-        const pdf = extraerPdfDeRespuesta(await respuesta.json());
+        const datos = await respuesta.json();
+        if (datos && typeof datos.estado === 'string' && datos.estado.toLowerCase() !== 'exitoso') {
+            throw new Error('No fue posible obtener el documento de la cotización.');
+        }
+        const pdf = extraerPdfDeRespuesta(datos);
         if (!pdf) throw new Error('La cotización no tiene un PDF almacenado.');
 
         const url = URL.createObjectURL(base64ABlobPdf(pdf.base64));
@@ -890,6 +901,7 @@ async function consultarCotizacionPdf(idCotizacion, boton) {
         console.error('No fue posible consultar la cotización:', error);
         mostrarMensaje(error.message || 'No fue posible consultar la cotización.');
     } finally {
+        ocultarCargando();
         boton.disabled = false;
         boton.textContent = textoOriginal;
     }

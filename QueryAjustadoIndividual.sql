@@ -96,4 +96,6 @@ LEFT OUTER JOIN mdb_seguros_colombia.v_amparo am2
 where s2.Fecha_ultima_actualizacion >= DATE '2026-03-01'
 And       s2.Fecha_ultima_actualizacion < CURRENT_DATE + 1  
 And       r2.codigo_ramo_Op in ('081')  
-And lower(pl.Nombre_Comercial) like 'plan vive%';
+And lower(pl.Nombre_Comercial) like 'plan vive%'
+And am1.Amparo_Desc = 'DEVOLUCION DE PRIMAS'
+And s2.Tipo_Estado_Siniestro_Cd = 'T';
