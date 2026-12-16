@@ -504,10 +504,41 @@ function limpiarEstadoConfirmado() {
    SECCIÓN 4: GESTIÓN DE ASEGURADOS
    ============================================================ */
 
+function actualizarCampoAseguradoPrincipalModal() {
+    const campo = document.getElementById('campoAseguradoPrincipal');
+    const select = document.getElementById('aseguradoPrincipalModal');
+    const tipo = document.getElementById('aseguradoTipo')?.value;
+    if (!campo || !select) return;
+
+    const mostrar = esModalidadContributiva() && tipo !== 'Afiliado principal';
+    campo.hidden = !mostrar;
+    select.required = mostrar;
+
+    if (!mostrar) {
+        select.value = '';
+        return;
+    }
+
+    const valorSeleccionado = select.dataset.valorActual || select.value;
+    const principales = estado.asegurados
+        .filter(item => item.tipoAsegurado === 'Afiliado principal'
+            && item.numeroDocumento
+            && item.id !== aseguradoEditandoId)
+        .map(item => item.numeroDocumento);
+
+    const valorUnico = [...new Set(principales)];
+    select.innerHTML = '<option value="">Selecciona el afiliado principal...</option>'
+        + valorUnico.map(documento => `<option value="${escaparHTML(documento)}">${escaparHTML(documento)}</option>`).join('');
+
+    if (valorUnico.includes(valorSeleccionado)) select.value = valorSeleccionado;
+    else select.value = '';
+}
+
 function agregarAsegurado(asegurado = null) {
     const modal = document.getElementById('modalAsegurado');
     const tipo = document.getElementById('aseguradoTipo');
     const grupo = document.getElementById('aseguradoGrupo');
+    const selectPrincipal = document.getElementById('aseguradoPrincipalModal');
     if (!modal || !tipo || !grupo) return;
 
     aseguradoEditandoId = asegurado?.id || null;
@@ -520,7 +551,11 @@ function agregarAsegurado(asegurado = null) {
     grupo.value = CONFIG.GRUPOS_ASIGNACION.includes(asegurado?.grupo)
         ? asegurado.grupo
         : CONFIG.GRUPOS_ASIGNACION[0];
+    if (selectPrincipal) {
+        selectPrincipal.dataset.valorActual = asegurado?.aseguradoPrincipal || '';
+    }
     document.getElementById('aseguradoValor').value = formatearValorMonetario(asegurado ? obtenerValorAseguradoBase(asegurado) : null);
+    actualizarCampoAseguradoPrincipalModal();
     actualizarValidacionEdadModal();
     actualizarValidacionValorAseguradoModal();
     modal.style.display = 'flex';
@@ -559,6 +594,28 @@ function guardarAseguradoDesdeModal() {
         mostrarToast('Completa correctamente los campos obligatorios del asegurado.', 'warning');
         return;
     }
+
+    let aseguradoPrincipal = '';
+    if (esModalidadContributiva()) {
+        if (tipoAsegurado === 'Afiliado principal') {
+            aseguradoPrincipal = '';
+        } else {
+            aseguradoPrincipal = document.getElementById('aseguradoPrincipalModal')?.value.trim() || '';
+            const principales = new Set(estado.asegurados
+                .filter(item => item.tipoAsegurado === 'Afiliado principal' && item.id !== aseguradoEditandoId)
+                .map(item => item.numeroDocumento));
+            if (!aseguradoPrincipal) {
+                mostrarToast('Selecciona el Afiliado principal asociado a este parentesco.', 'warning');
+                document.getElementById('aseguradoPrincipalModal')?.focus();
+                return;
+            }
+            if (!principales.has(aseguradoPrincipal)) {
+                mostrarToast('El Afiliado principal seleccionado no corresponde a un documento registrado.', 'warning');
+                return;
+            }
+        }
+    }
+
     if (estado.asegurados.some(item => item.id !== aseguradoEditandoId && item.tipoDocumento === 'Cédula' && item.numeroDocumento === numeroDocumento)) {
         mostrarToast('Este documento ya está registrado.', 'warning');
         return;
@@ -579,6 +636,8 @@ function guardarAseguradoDesdeModal() {
     datos.tipoAsegurado = tipoAsegurado;
     datos.grupo = grupo;
     datos.edad = edad;
+    if (esModalidadContributiva()) datos.aseguradoPrincipal = aseguradoPrincipal;
+    else delete datos.aseguradoPrincipal;
     const vida = datos.coberturas.find(cobertura => cobertura.codigo === 'WET');
     if (vida) vida.valorAsegurado = valorAsegurado;
 
@@ -646,8 +705,10 @@ function actualizarColumnasExcelSegunModalidad() {
     const contributiva = esModalidadContributiva();
     const texto = document.getElementById('textoColumnasExcel');
     const columna = document.getElementById('columnaExcelAseguradoPrincipal');
+    const encabezado = document.getElementById('encabezadoAseguradoPrincipal');
     if (texto) texto.textContent = `El archivo debe contener exactamente ${contributiva ? 6 : 5} columnas:`;
     if (columna) columna.hidden = !contributiva;
+    if (encabezado) encabezado.hidden = !contributiva;
 }
 
 function limitarValorAseguradoParaModalidad(valor) {
@@ -3231,6 +3292,7 @@ function obtenerAseguradosFiltrados() {
         const contenido = [
             asegurado.numeroDocumento,
             asegurado.tipoAsegurado,
+            asegurado.aseguradoPrincipal,
             asegurado.edad,
             asegurado.grupo,
             valorAsegurado > 0 ? formatearDinero(valorAsegurado) : ''
@@ -3245,6 +3307,10 @@ function renderizarTablaAsegurados() {
 
     tbody.innerHTML = '';
 
+    const contributiva = esModalidadContributiva();
+    const encabezado = document.getElementById('encabezadoAseguradoPrincipal');
+    if (encabezado) encabezado.hidden = !contributiva;
+
     const filtrados = obtenerAseguradosFiltrados();
     const totalPaginas = Math.max(1, Math.ceil(filtrados.length / registrosPorPaginaAsegurados));
     paginaAsegurados = Math.min(Math.max(1, paginaAsegurados), totalPaginas);
@@ -3254,13 +3320,17 @@ function renderizarTablaAsegurados() {
     visibles.forEach(asegurado => {
         const valorAsegurado = obtenerValorAseguradoBase(asegurado);
         const valorAseguradoTexto = valorAsegurado > 0 ? formatearDinero(valorAsegurado) : '—';
+        const documentoPrincipal = asegurado.tipoAsegurado === 'Afiliado principal'
+            ? '—'
+            : (asegurado.aseguradoPrincipal || '—');
 
         const fila = document.createElement('tr');
         fila.innerHTML = `
-            <td>${asegurado.numeroDocumento}</td>
-            <td>${asegurado.tipoAsegurado || '—'}</td>
-            <td>${asegurado.edad}</td>
-            <td>${asegurado.grupo || '—'}</td>
+            <td>${escaparHTML(asegurado.numeroDocumento)}</td>
+            <td>${escaparHTML(asegurado.tipoAsegurado || '—')}</td>
+            ${contributiva ? `<td>${escaparHTML(documentoPrincipal)}</td>` : ''}
+            <td>${escaparHTML(asegurado.edad)}</td>
+            <td>${escaparHTML(asegurado.grupo || '—')}</td>
             <td>${valorAseguradoTexto}</td>
             <td>
                 <button class="btn btn-small btn-secondary" onclick="editarAsegurado('${asegurado.id}')">Editar</button>
@@ -3273,7 +3343,8 @@ function renderizarTablaAsegurados() {
 
     if (visibles.length === 0) {
         const fila = document.createElement('tr');
-        fila.innerHTML = `<td colspan="6" class="text-center text-muted">${estado.asegurados.length === 0
+        const totalColumnas = contributiva ? 7 : 6;
+        fila.innerHTML = `<td colspan="${totalColumnas}" class="text-center text-muted">${estado.asegurados.length === 0
             ? 'No hay asegurados registrados'
             : 'No se encontraron asegurados con ese criterio'}</td>`;
         tbody.appendChild(fila);
@@ -3605,6 +3676,8 @@ function setupEventListeners() {
                 const ajustes = aplicarLimiteVoluntariaAValoresExistentes();
                 actualizarValidacionEdadModal();
                 actualizarColumnasExcelSegunModalidad();
+                actualizarCampoAseguradoPrincipalModal();
+                renderizarTablaAsegurados();
                 if (ajustes.length > 0) {
                     recalcularTodo();
                     mostrarResumenModificaciones({ ajustes });
@@ -3811,7 +3884,10 @@ function setupEventListeners() {
 
     document.getElementById('btnAgregarAsegurado')?.addEventListener('click', () => agregarAsegurado());
     document.getElementById('aseguradoEdad')?.addEventListener('input', actualizarValidacionEdadModal);
-    document.getElementById('aseguradoTipo')?.addEventListener('change', actualizarValidacionEdadModal);
+    document.getElementById('aseguradoTipo')?.addEventListener('change', () => {
+        actualizarValidacionEdadModal();
+        actualizarCampoAseguradoPrincipalModal();
+    });
     document.getElementById('aseguradoValor')?.addEventListener('input', (evento) => {
         formatearCampoMoneda(evento.target);
         limitarValorAseguradoEnCampo(evento.target);

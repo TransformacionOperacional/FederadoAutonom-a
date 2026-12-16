@@ -496,6 +496,7 @@
                             <tr>
                                 <th>Documento</th>
                                 <th>Tipo de asegurado</th>
+                                <th id="encabezadoAseguradoPrincipal" hidden>Asegurado principal</th>
                                 <th>Edad</th>
                                 <th>Grupo</th>
                                 <th>Valor asegurado</th>
@@ -728,6 +729,13 @@
                         <label for="aseguradoEdad">Edad *</label>
                         <input type="number" id="aseguradoEdad" min="14" max="70" required aria-describedby="ayudaEdadMinima">
                         <small id="ayudaEdadMinima" class="validacion-campo" hidden>La edad mínima permitida es de 14 años.</small>
+                    </div>
+                    <div class="form-group form-full" id="campoAseguradoPrincipal" hidden>
+                        <label for="aseguradoPrincipalModal">Asegurado principal *</label>
+                        <select id="aseguradoPrincipalModal" required>
+                            <option value="">Selecciona el afiliado principal...</option>
+                        </select>
+                        <small>Seleccione únicamente un documento marcado como Afiliado principal.</small>
                     </div>
                     <div class="form-group form-full">
                         <label for="aseguradoValor">Valor asegurado (COP) *</label>
