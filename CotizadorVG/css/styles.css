@@ -950,6 +950,67 @@ textarea {
     font-size: 14px;
 }
 
+.retorno-label-ayuda {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.retorno-ayuda-contenedor {
+    position: relative;
+    display: inline-flex;
+}
+
+.retorno-ayuda-icono {
+    display: inline-flex;
+    width: 17px;
+    height: 17px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid var(--color-primary);
+    border-radius: 50%;
+    color: var(--color-primary);
+    background: var(--color-white);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: help;
+}
+
+.retorno-ayuda-icono:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.retorno-tooltip {
+    position: absolute;
+    z-index: 1000;
+    bottom: calc(100% + 8px);
+    left: 0;
+    width: 320px;
+    max-width: calc(100vw - 32px);
+    padding: 10px 12px;
+    border-radius: 6px;
+    color: var(--color-white);
+    background: var(--color-primary-dark);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.45;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+}
+
+.retorno-ayuda-icono:hover + .retorno-tooltip,
+.retorno-ayuda-icono:focus + .retorno-tooltip {
+    opacity: 1;
+    visibility: visible;
+}
+
 .form-group input,
 .form-group textarea,
 .form-group select {
