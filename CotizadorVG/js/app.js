@@ -6044,6 +6044,21 @@ function cerrarModalRestriccionPlan() {
     if (modal) modal.style.display = 'none';
 }
 
+function seleccionarModoAsignacionPlanes(modo) {
+    const seleccionValida = modo === 'automatica' || modo === 'manual';
+    if (!seleccionValida) return;
+
+    const paneles = {
+        automatica: document.getElementById('panelAsignacionAutomatica'),
+        manual: document.getElementById('panelAsignacionManual')
+    };
+    Object.entries(paneles).forEach(([nombre, panel]) => {
+        if (panel) panel.hidden = nombre !== modo;
+        const boton = document.querySelector(`[data-modo-asignacion="${nombre}"]`);
+        boton?.setAttribute('aria-pressed', String(nombre === modo));
+    });
+}
+
 function renderizarAsignacionPlanes() {
     const cuerpoRangos = document.getElementById('tbody-rangos-planes');
     const cuerpoPlanesAsignados = document.getElementById('tbody-planes-asignados');

@@ -530,53 +530,68 @@
             <!-- PASO 4: Asignación de asegurados a planes -->
             <section class="step-section" id="step4">
                 <h2>Asignación de Planes</h2>
-                <p class="info-box">1. Revisa los rangos de cada plan. 2. Selecciona “Asignar automáticamente por rango”. 3. Ajusta manualmente el plan de cada asegurado desde la tabla de asignación.</p>
+                <p class="info-box">Elige el método de asignación según las condiciones acordadas con el cliente. Cambiar de opción conserva las asignaciones actuales.</p>
                 <div style="margin:12px 0;display:flex;justify-content:flex-end;">
                     <button class="btn btn-outline btn-small" id="btnReiniciarAsignacion" type="button" onclick="reiniciarAsignacionAutomatica()">Reiniciar asignación</button>
                 </div>
-                <h3 style="font-size:16px;margin:20px 0 10px;">Planes base</h3>
-                <div style="overflow-x:auto;">
-                    <table class="table-editable">
-                        <thead><tr><th>Plan</th><th>Coberturas</th><th>Valor asegurado desde (COP)</th><th>Valor asegurado hasta (COP)</th><th>Edad máxima</th></tr></thead>
-                        <tbody id="tbody-rangos-planes"></tbody>
-                    </table>
+                <div class="selector-modo-asignacion" role="group" aria-label="Método de asignación">
+                    <button class="opcion-modo-asignacion" type="button" data-modo-asignacion="automatica" aria-pressed="true" onclick="seleccionarModoAsignacionPlanes('automatica')">
+                        <strong>Automática por rangos</strong>
+                        <span>Distribuir asegurados según su valor asegurado.</span>
+                    </button>
+                    <button class="opcion-modo-asignacion" type="button" data-modo-asignacion="manual" aria-pressed="false" onclick="seleccionarModoAsignacionPlanes('manual')">
+                        <strong>Manual</strong>
+                        <span>Elegir el plan de cada asegurado individualmente.</span>
+                    </button>
                 </div>
-                <div style="margin:12px 0 24px;"><button class="btn btn-secondary" type="button" onclick="asignarPlanesPorRango()">Asignar automáticamente por rango</button></div>
-                <h3 style="font-size:16px;margin:0 0 10px;">Planes asignados</h3>
+                <div class="panel-modo-asignacion" id="panelAsignacionAutomatica">
+                    <h3 style="font-size:16px;margin:20px 0 10px;">Configura los rangos por plan</h3>
+                    <div style="overflow-x:auto;">
+                        <table class="table-editable">
+                            <thead><tr><th>Plan</th><th>Coberturas</th><th>Valor asegurado desde (COP)</th><th>Valor asegurado hasta (COP)</th><th>Edad máxima</th></tr></thead>
+                            <tbody id="tbody-rangos-planes"></tbody>
+                        </table>
+                    </div>
+                    <div style="margin:12px 0 24px;"><button class="btn btn-secondary" type="button" onclick="asignarPlanesPorRango()">Asignar automáticamente por rango</button></div>
+                </div>
+                <div class="panel-modo-asignacion" id="panelAsignacionManual" hidden>
+                    <h3 style="font-size:16px;margin:20px 0 10px;">Asigna un plan a cada asegurado</h3>
+                    <p class="ayuda-modo-asignacion">Selecciona el plan directamente en la columna «Plan». Puedes asignar uno por uno o seleccionar varios para reasignarlos juntos.</p>
+                    <div style="overflow-x:auto;">
+                        <div class="asignacion-planes-acciones">
+                            <span id="contadorSeleccionAsignacion" aria-live="polite">0 seleccionados</span>
+                            <button class="btn btn-outline btn-small" id="btnLimpiarFiltrosAsignacion" type="button" onclick="limpiarFiltrosAsignacionPlanes()">Limpiar filtros</button>
+                            <button class="btn btn-accent btn-small btn-reasignar-seleccionados" id="btnReasignarSeleccionados" type="button" onclick="abrirReasignacionSeleccionados()" disabled>↻ Reasignar seleccionados</button>
+                        </div>
+                        <table class="table-editable tabla-asignacion-planes">
+                            <thead>
+                                <tr><th><input class="checkbox-tabla" id="seleccionarTodosAsignacion" type="checkbox" onchange="seleccionarTodosAsignacionPlanes(this.checked)" aria-label="Seleccionar todos los asegurados filtrados"></th><th>Documento</th><th>Edad</th><th>Parentesco</th><th>Grupo</th><th>Valor asegurado</th><th>Plan</th></tr>
+                                <tr class="fila-filtros-asignacion"><th></th><th><input id="filtroAsignacionDocumento" type="search" placeholder="Filtrar" oninput="aplicarFiltrosAsignacionPlanes()" aria-label="Filtrar por documento"></th><th><input id="filtroAsignacionEdad" type="text" readonly placeholder="Filtrar" onclick="abrirModalFiltroEdad()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirModalFiltroEdad();}" aria-label="Filtrar por rango de edad" style="cursor:pointer"></th><th><select id="filtroAsignacionParentesco" onchange="aplicarFiltrosAsignacionPlanes()" aria-label="Filtrar por parentesco"><option value="">Filtrar</option></select></th><th><select id="filtroAsignacionGrupo" onchange="aplicarFiltrosAsignacionPlanes()" aria-label="Filtrar por grupo"><option value="">Filtrar</option></select></th><th><input id="filtroAsignacionValor" type="search" placeholder="Filtrar" oninput="aplicarFiltrosAsignacionPlanes()" aria-label="Filtrar por valor asegurado"></th><th><select id="filtroAsignacionPlan" onchange="aplicarFiltrosAsignacionPlanes()" aria-label="Filtrar por plan"><option value="">Filtrar</option></select></th></tr>
+                            </thead>
+                            <tbody id="tbody-asignacion-planes"></tbody>
+                        </table>
+                        <div class="paginacion-asegurados" id="paginacionAsignacion" hidden>
+                            <div class="paginacion-info" id="infoPaginacionAsignacion" aria-live="polite"></div>
+                            <div class="paginacion-opciones">
+                                <label for="registrosPorPaginaAsignacion">Registros por p&aacute;gina (20-100)</label>
+                                <input type="number" id="registrosPorPaginaAsignacion" min="20" max="100" step="1" value="20">
+                            </div>
+                            <div class="paginacion-controles">
+                                <button class="btn btn-secondary btn-small" type="button" id="btnPrimeraPaginaAsignacion" aria-label="Primera p&aacute;gina">&laquo;</button>
+                                <button class="btn btn-secondary btn-small" type="button" id="btnAnteriorPaginaAsignacion">&lsaquo; Anterior</button>
+                                <span class="paginacion-pagina" id="paginaActualAsignacion"></span>
+                                <button class="btn btn-secondary btn-small" type="button" id="btnSiguientePaginaAsignacion">Siguiente &rsaquo;</button>
+                                <button class="btn btn-secondary btn-small" type="button" id="btnUltimaPaginaAsignacion" aria-label="&Uacute;ltima p&aacute;gina">&raquo;</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <h3 style="font-size:16px;margin:20px 0 10px;">Planes asignados</h3>
                 <div style="overflow-x:auto;">
                     <table class="table-editable">
                         <thead><tr><th>Plan</th><th>Coberturas</th><th>Valor total asegurado en Vida por plan</th><th>Asegurados</th><th>Edad máxima</th></tr></thead>
                         <tbody id="tbody-planes-asignados"></tbody>
                     </table>
-                </div>
-                <h3 style="font-size:16px;margin:24px 0 10px;">Asignación manual</h3>
-                <div style="overflow-x:auto;">
-                    <div class="asignacion-planes-acciones">
-                        <span id="contadorSeleccionAsignacion" aria-live="polite">0 seleccionados</span>
-                        <button class="btn btn-outline btn-small" id="btnLimpiarFiltrosAsignacion" type="button" onclick="limpiarFiltrosAsignacionPlanes()">Limpiar filtros</button>
-                        <button class="btn btn-accent btn-small btn-reasignar-seleccionados" id="btnReasignarSeleccionados" type="button" onclick="abrirReasignacionSeleccionados()" disabled>↻ Reasignar seleccionados</button>
-                    </div>
-                    <table class="table-editable tabla-asignacion-planes">
-                        <thead>
-                            <tr><th><input class="checkbox-tabla" id="seleccionarTodosAsignacion" type="checkbox" onchange="seleccionarTodosAsignacionPlanes(this.checked)" aria-label="Seleccionar todos los asegurados filtrados"></th><th>Documento</th><th>Edad</th><th>Parentesco</th><th>Grupo</th><th>Valor asegurado</th><th>Plan</th></tr>
-                            <tr class="fila-filtros-asignacion"><th></th><th><input id="filtroAsignacionDocumento" type="search" placeholder="Filtrar" oninput="aplicarFiltrosAsignacionPlanes()" aria-label="Filtrar por documento"></th><th><input id="filtroAsignacionEdad" type="text" readonly placeholder="Filtrar" onclick="abrirModalFiltroEdad()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirModalFiltroEdad();}" aria-label="Filtrar por rango de edad" style="cursor:pointer"></th><th><select id="filtroAsignacionParentesco" onchange="aplicarFiltrosAsignacionPlanes()" aria-label="Filtrar por parentesco"><option value="">Filtrar</option></select></th><th><select id="filtroAsignacionGrupo" onchange="aplicarFiltrosAsignacionPlanes()" aria-label="Filtrar por grupo"><option value="">Filtrar</option></select></th><th><input id="filtroAsignacionValor" type="search" placeholder="Filtrar" oninput="aplicarFiltrosAsignacionPlanes()" aria-label="Filtrar por valor asegurado"></th><th><select id="filtroAsignacionPlan" onchange="aplicarFiltrosAsignacionPlanes()" aria-label="Filtrar por plan"><option value="">Filtrar</option></select></th></tr>
-                        </thead>
-                        <tbody id="tbody-asignacion-planes"></tbody>
-                    </table>
-                    <div class="paginacion-asegurados" id="paginacionAsignacion" hidden>
-                        <div class="paginacion-info" id="infoPaginacionAsignacion" aria-live="polite"></div>
-                        <div class="paginacion-opciones">
-                            <label for="registrosPorPaginaAsignacion">Registros por p&aacute;gina (20-100)</label>
-                            <input type="number" id="registrosPorPaginaAsignacion" min="20" max="100" step="1" value="20">
-                        </div>
-                        <div class="paginacion-controles">
-                            <button class="btn btn-secondary btn-small" type="button" id="btnPrimeraPaginaAsignacion" aria-label="Primera p&aacute;gina">&laquo;</button>
-                            <button class="btn btn-secondary btn-small" type="button" id="btnAnteriorPaginaAsignacion">&lsaquo; Anterior</button>
-                            <span class="paginacion-pagina" id="paginaActualAsignacion"></span>
-                            <button class="btn btn-secondary btn-small" type="button" id="btnSiguientePaginaAsignacion">Siguiente &rsaquo;</button>
-                            <button class="btn btn-secondary btn-small" type="button" id="btnUltimaPaginaAsignacion" aria-label="&Uacute;ltima p&aacute;gina">&raquo;</button>
-                        </div>
-                    </div>
                 </div>
                 <div class="button-group">
                     <button class="btn btn-outline" id="btnAtras3">← Atrás</button>

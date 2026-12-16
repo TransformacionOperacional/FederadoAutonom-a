@@ -1227,6 +1227,66 @@ textarea {
     box-shadow: 0 0 0 2px rgba(217, 83, 79, 0.16);
 }
 
+.selector-modo-asignacion {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 16px 0;
+}
+
+.opcion-modo-asignacion {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-height: 72px;
+    padding: 12px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-gray-dark);
+    background: var(--color-white);
+    text-align: left;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.opcion-modo-asignacion:hover,
+.opcion-modo-asignacion:focus-visible {
+    border-color: var(--color-primary);
+}
+
+.opcion-modo-asignacion[aria-pressed="true"] {
+    border: 2px solid var(--color-primary);
+    padding: 11px 15px;
+    background: var(--color-blue-light);
+}
+
+.opcion-modo-asignacion strong {
+    color: var(--color-primary-dark);
+    font-size: 15px;
+}
+
+.opcion-modo-asignacion span {
+    color: var(--color-gray);
+    font-size: 13px;
+}
+
+.panel-modo-asignacion[hidden] {
+    display: none;
+}
+
+.ayuda-modo-asignacion {
+    margin: 0 0 10px;
+    color: var(--color-gray);
+    font-size: 13px;
+}
+
+@media (max-width: 640px) {
+    .selector-modo-asignacion {
+        grid-template-columns: 1fr;
+    }
+}
+
 .asignacion-planes-acciones {
     display: flex;
     align-items: center;
