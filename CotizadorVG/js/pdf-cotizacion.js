@@ -739,34 +739,242 @@ function formatearFechaCreacionCotizacion(valor) {
     return fecha.toLocaleString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
+let eliminarMenuFiltrosCotizaciones = null;
+
 function renderizarCotizacionesUsuario(filas) {
+    if (eliminarMenuFiltrosCotizaciones) eliminarMenuFiltrosCotizaciones();
+
     const contenedor = document.getElementById('listaCotizacionesUsuario');
-    const ordenadas = [...filas].sort((a, b) => new Date(b.FechaCreacion) - new Date(a.FechaCreacion));
-    const celdas = ordenadas.map(fila => {
-        const prima = Number(fila.PrimaTotal);
-        return `<tr>
-            <td>${escaparHTML(fila.TipoIdentificacion)}</td>
-            <td>${escaparHTML(fila.NumeroIdentificacion)}</td>
-            <td>${escaparHTML(fila.Tomador) || '—'}</td>
-            <td>${Number.isFinite(prima) ? formatearDinero(prima) : '—'}</td>
-            <td>${escaparHTML(fila.NumeroAsegurados ?? '—')}</td>
-            <td>${formatearFechaCreacionCotizacion(fila.FechaCreacion)}</td>
-            <td class="col-accion"><button class="btn btn-primary btn-small" type="button" data-id-documento="${escaparHTML(obtenerIdDocumentoCotizacion(fila))}">Descargar PDF</button></td>
-        </tr>`;
-    }).join('');
-    contenedor.innerHTML = `<table class="tabla-polizas-resultados">
-        <thead><tr><th>Tipo documento</th><th>Número documento</th><th>Cliente</th><th>Prima total</th><th>Asegurados</th><th>Fecha creación</th><th></th></tr></thead>
-        <tbody>${celdas}</tbody>
+    const columnas = [
+        { clave: 'TipoIdentificacion', titulo: 'Tipo documento', tipo: 'texto' },
+        { clave: 'NumeroIdentificacion', titulo: 'Número documento', tipo: 'texto' },
+        { clave: 'Tomador', titulo: 'Cliente', tipo: 'texto' },
+        { clave: 'PrimaTotal', titulo: 'Prima total', tipo: 'numero' },
+        { clave: 'NumeroAsegurados', titulo: 'Asegurados', tipo: 'numero' },
+        { clave: 'FechaCreacion', titulo: 'Fecha creación', tipo: 'fecha' }
+    ];
+    const filtros = {};
+    columnas.forEach(columna => { filtros[columna.clave] = ''; });
+    let columnaAbierta = '';
+    let columnaOrden = 'FechaCreacion';
+    let direccionOrden = 'desc';
+
+    const menu = document.createElement('div');
+    menu.id = 'menuFiltrosCotizaciones';
+    menu.className = 'menu-filtros-cotizaciones';
+    menu.hidden = true;
+    menu.setAttribute('role', 'group');
+    menu.innerHTML = `
+        <strong class="titulo-filtro-cotizacion"></strong>
+        <input class="entrada-filtro-cotizacion" type="search" placeholder="Buscar..." autocomplete="off">
+        <select class="orden-filtro-cotizacion" aria-label="Ordenar resultados">
+            <option value="none">Sin ordenar</option>
+            <option value="asc">Ascendente</option>
+            <option value="desc">Descendente</option>
+        </select>
+        <button class="limpiar-filtros-cotizaciones" type="button">Limpiar filtros</button>`;
+    document.body.appendChild(menu);
+
+    const entrada = menu.querySelector('.entrada-filtro-cotizacion');
+    const selectorOrden = menu.querySelector('.orden-filtro-cotizacion');
+    const limpiarFiltros = menu.querySelector('.limpiar-filtros-cotizaciones');
+    const botonMenu = menu.querySelector('.titulo-filtro-cotizacion');
+    let eventosMenuActivos = false;
+
+    const sincronizarEncabezados = () => {
+        columnas.forEach(columna => {
+            const boton = contenedor.querySelector(`[data-filtro-columna="${columna.clave}"]`);
+            boton.classList.toggle('filtro-activo', Boolean(filtros[columna.clave]));
+            boton.classList.toggle('orden-ascendente', columnaOrden === columna.clave && direccionOrden === 'asc');
+            boton.classList.toggle('orden-descendente', columnaOrden === columna.clave && direccionOrden === 'desc');
+            boton.setAttribute('aria-expanded', String(columnaAbierta === columna.clave));
+            const ordenActual = columnaOrden === columna.clave
+                ? ` Orden ${direccionOrden === 'asc' ? 'ascendente' : 'descendente'}.`
+                : '';
+            boton.setAttribute('aria-label', `Filtrar por ${columna.titulo}.${ordenActual}`);
+        });
+        if (!menu.hidden && columnaAbierta) {
+            selectorOrden.value = columnaOrden === columnaAbierta ? direccionOrden : 'none';
+        }
+    };
+
+    const ocultarMenu = () => {
+        if (menu.hidden) return;
+        menu.hidden = true;
+        columnaAbierta = '';
+        sincronizarEncabezados();
+        if (eventosMenuActivos) {
+            document.removeEventListener('click', alHacerClickExterno);
+            document.removeEventListener('keydown', alPresionarEscape);
+            document.removeEventListener('scroll', alDesplazar, true);
+            window.removeEventListener('resize', ocultarMenu);
+            eventosMenuActivos = false;
+        }
+    };
+
+    const eliminarMenu = () => {
+        ocultarMenu();
+        menu.remove();
+        eliminarMenuFiltrosCotizaciones = null;
+    };
+    eliminarMenuFiltrosCotizaciones = eliminarMenu;
+
+    const alHacerClickExterno = evento => {
+        const objetivo = evento.target;
+        if (menu.contains(objetivo) || objetivo.closest?.('.boton-filtro-cotizacion')) return;
+        ocultarMenu();
+    };
+    const alPresionarEscape = evento => {
+        if (evento.key === 'Escape') ocultarMenu();
+    };
+    const alDesplazar = () => ocultarMenu();
+
+    const posicionarMenu = boton => {
+        const rect = boton.getBoundingClientRect();
+        const ancho = menu.offsetWidth;
+        const alto = menu.offsetHeight;
+        const izquierda = Math.max(12, Math.min(rect.left, window.innerWidth - ancho - 12));
+        const arriba = rect.bottom + alto + 8 <= window.innerHeight
+            ? rect.bottom + 6
+            : Math.max(12, rect.top - alto - 6);
+        menu.style.left = `${izquierda}px`;
+        menu.style.top = `${arriba}px`;
+    };
+
+    const textoColumna = (fila, columna) => {
+        const valor = fila[columna.clave];
+        if (valor === null || valor === undefined) return '';
+        if (columna.clave === 'PrimaTotal') {
+            const prima = Number(valor);
+            return Number.isFinite(prima) ? formatearDinero(prima) : '';
+        }
+        if (columna.clave === 'FechaCreacion') {
+            const fecha = new Date(valor);
+            return Number.isNaN(fecha.getTime())
+                ? String(valor)
+                : fecha.toLocaleString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        }
+        return String(valor);
+    };
+
+    const comparar = (a, b, columna) => {
+        const valorA = a[columna.clave];
+        const valorB = b[columna.clave];
+        if (columna.tipo === 'numero') return (Number(valorA) || 0) - (Number(valorB) || 0);
+        if (columna.tipo === 'fecha') {
+            const fechaA = new Date(valorA).getTime();
+            const fechaB = new Date(valorB).getTime();
+            if (!Number.isNaN(fechaA) && !Number.isNaN(fechaB)) return fechaA - fechaB;
+        }
+        return String(valorA).localeCompare(String(valorB), 'es', { sensitivity: 'base', numeric: true });
+    };
+
+    const actualizarFilas = () => {
+        const columna = columnas.find(item => item.clave === columnaOrden);
+        const visibles = filas.filter(fila => columnas.every(item => {
+            const filtro = filtros[item.clave].trim().toLocaleLowerCase('es');
+            return !filtro || textoColumna(fila, item).toLocaleLowerCase('es').includes(filtro);
+        }));
+        visibles.sort((a, b) => {
+            const valorA = a[columna.clave];
+            const valorB = b[columna.clave];
+            const vacioA = valorA === null || valorA === undefined || valorA === '';
+            const vacioB = valorB === null || valorB === undefined || valorB === '';
+            if (vacioA || vacioB) return vacioA === vacioB ? 0 : (vacioA ? 1 : -1);
+            return comparar(a, b, columna) * (direccionOrden === 'asc' ? 1 : -1);
+        });
+
+        const filasHtml = visibles.map(fila => {
+            const prima = Number(fila.PrimaTotal);
+            return `<tr>
+                <td>${escaparHTML(fila.TipoIdentificacion)}</td>
+                <td>${escaparHTML(fila.NumeroIdentificacion)}</td>
+                <td>${escaparHTML(fila.Tomador) || '—'}</td>
+                <td>${Number.isFinite(prima) ? formatearDinero(prima) : '—'}</td>
+                <td>${escaparHTML(fila.NumeroAsegurados ?? '—')}</td>
+                <td>${formatearFechaCreacionCotizacion(fila.FechaCreacion)}</td>
+                <td class="col-accion"><button class="btn btn-primary btn-small" type="button" data-id-documento="${escaparHTML(obtenerIdDocumentoCotizacion(fila))}">Descargar PDF</button></td>
+            </tr>`;
+        }).join('');
+        contenedor.querySelector('tbody').innerHTML = filasHtml || '<tr><td class="sin-resultados-filtro" colspan="7">No hay cotizaciones que coincidan con los filtros.</td></tr>';
+        contenedor.querySelectorAll('button[data-id-documento]').forEach(boton => {
+            boton.addEventListener('click', () => consultarCotizacionPdf(boton.dataset.idDocumento, boton));
+        });
+        sincronizarEncabezados();
+    };
+
+    const abrirMenu = (columna, boton) => {
+        if (columnaAbierta === columna.clave) {
+            ocultarMenu();
+            return;
+        }
+        columnaAbierta = columna.clave;
+        botonMenu.textContent = `Filtrar: ${columna.titulo}`;
+        entrada.value = filtros[columna.clave];
+        entrada.setAttribute('aria-label', `Buscar por ${columna.titulo}`);
+        selectorOrden.value = columnaOrden === columna.clave ? direccionOrden : 'none';
+        menu.hidden = false;
+        posicionarMenu(boton);
+        sincronizarEncabezados();
+        entrada.focus();
+        entrada.select();
+        if (!eventosMenuActivos) {
+            document.addEventListener('click', alHacerClickExterno);
+            document.addEventListener('keydown', alPresionarEscape);
+            document.addEventListener('scroll', alDesplazar, true);
+            window.addEventListener('resize', ocultarMenu);
+            eventosMenuActivos = true;
+        }
+    };
+
+    const encabezados = columnas.map(columna => `<th scope="col">
+        <span>${escaparHTML(columna.titulo)}</span>
+        <button class="boton-filtro-cotizacion" type="button" data-filtro-columna="${columna.clave}" aria-controls="menuFiltrosCotizaciones" aria-label="Filtrar por ${escaparHTML(columna.titulo)}" aria-expanded="false">
+            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 3h12L9.2 8.3v4.1l-2.4 1.3V8.3L2 3z"></path></svg>
+        </button>
+    </th>`).join('');
+    contenedor.innerHTML = `<table class="tabla-polizas-resultados tabla-consulta-cotizaciones">
+        <thead><tr>${encabezados}<th class="col-accion" scope="col"></th></tr></thead>
+        <tbody></tbody>
     </table>`;
     contenedor.style.display = 'block';
-    contenedor.querySelectorAll('button[data-id-documento]').forEach(boton => {
-        boton.addEventListener('click', () => consultarCotizacionPdf(boton.dataset.idDocumento, boton));
+
+    columnas.forEach(columna => {
+        const boton = contenedor.querySelector(`[data-filtro-columna="${columna.clave}"]`);
+        boton.addEventListener('click', () => abrirMenu(columna, boton));
     });
+    entrada.addEventListener('input', () => {
+        if (!columnaAbierta) return;
+        filtros[columnaAbierta] = entrada.value;
+        actualizarFilas();
+    });
+    selectorOrden.addEventListener('change', () => {
+        if (!columnaAbierta) return;
+        if (selectorOrden.value === 'none') {
+            columnaOrden = 'FechaCreacion';
+            direccionOrden = 'desc';
+        } else {
+            columnaOrden = columnaAbierta;
+            direccionOrden = selectorOrden.value;
+        }
+        actualizarFilas();
+    });
+    limpiarFiltros.addEventListener('click', () => {
+        columnas.forEach(columna => { filtros[columna.clave] = ''; });
+        entrada.value = '';
+        selectorOrden.value = 'none';
+        columnaOrden = 'FechaCreacion';
+        direccionOrden = 'desc';
+        ocultarMenu();
+        actualizarFilas();
+    });
+    actualizarFilas();
 }
 
 async function abrirModalConsultarCotizacion() {
     const modal = document.getElementById('modalConsultarCotizacion');
     if (!modal) return;
+    if (eliminarMenuFiltrosCotizaciones) eliminarMenuFiltrosCotizaciones();
     const lista = document.getElementById('listaCotizacionesUsuario');
     lista.style.display = 'none';
     lista.innerHTML = '';
@@ -807,6 +1015,7 @@ async function abrirModalConsultarCotizacion() {
 }
 
 function cerrarModalConsultarCotizacion() {
+    if (eliminarMenuFiltrosCotizaciones) eliminarMenuFiltrosCotizaciones();
     const modal = document.getElementById('modalConsultarCotizacion');
     if (modal) modal.style.display = 'none';
 }
