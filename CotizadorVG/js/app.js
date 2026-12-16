@@ -4772,12 +4772,15 @@ function importarExcel(evento) {
                 return;
             }
 
+            const habiaBaseAnterior = estado.asegurados.length > 0;
             reemplazarBaseAsegurados(nuevos);
             if (nuevos.length > 0) mostrarSeccionAsegurados();
             recalcularTodo();
 
-            const msgOk = `${nuevos.length} asegurado(s) cargado(s) correctamente. La base anterior fue reemplazada.`;
-            const msgErr = errores.length > 0 ? ` ${errores.length} fila(s) con error omitidas.` : '';
+            const msgOk = habiaBaseAnterior
+                ? `Carga completada: se reemplazó la base anterior por el contenido del archivo Excel. Asegurados cargados: ${nuevos.length}.`
+                : `Primera carga completada: se cargó la base de asegurados desde el archivo Excel. Asegurados cargados: ${nuevos.length}.`;
+            const msgErr = errores.length > 0 ? ` Filas omitidas por errores: ${errores.length}.` : '';
             mostrarToast(msgOk + msgErr, nuevos.length > 0 ? 'success' : 'error');
             mostrarResumenModificaciones({ ajustes, retirados: errores });
 
