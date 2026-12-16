@@ -950,6 +950,67 @@ textarea {
     font-size: 14px;
 }
 
+.retorno-label-ayuda {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.retorno-ayuda-contenedor {
+    position: relative;
+    display: inline-flex;
+}
+
+.retorno-ayuda-icono {
+    display: inline-flex;
+    width: 17px;
+    height: 17px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid var(--color-primary);
+    border-radius: 50%;
+    color: var(--color-primary);
+    background: var(--color-white);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: help;
+}
+
+.retorno-ayuda-icono:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.retorno-tooltip {
+    position: absolute;
+    z-index: 1000;
+    bottom: calc(100% + 8px);
+    left: 0;
+    width: 320px;
+    max-width: calc(100vw - 32px);
+    padding: 10px 12px;
+    border-radius: 6px;
+    color: var(--color-white);
+    background: var(--color-primary-dark);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.45;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+}
+
+.retorno-ayuda-icono:hover + .retorno-tooltip,
+.retorno-ayuda-icono:focus + .retorno-tooltip {
+    opacity: 1;
+    visibility: visible;
+}
+
 .form-group input,
 .form-group textarea,
 .form-group select {
@@ -2569,6 +2630,120 @@ textarea {
 }
 
 .tabla-polizas-resultados .col-accion {
+    text-align: center;
+}
+
+.tabla-consulta-cotizaciones th {
+    vertical-align: middle;
+}
+
+.boton-filtro-cotizacion {
+    display: inline-flex;
+    width: 20px;
+    height: 20px;
+    align-items: center;
+    justify-content: center;
+    margin-left: 4px;
+    padding: 3px;
+    border: 0;
+    border-radius: 4px;
+    color: rgba(255, 255, 255, 0.8);
+    background: transparent;
+    vertical-align: middle;
+    cursor: pointer;
+}
+
+.boton-filtro-cotizacion svg {
+    width: 14px;
+    height: 14px;
+    fill: currentColor;
+}
+
+.boton-filtro-cotizacion:hover,
+.boton-filtro-cotizacion:focus-visible,
+.boton-filtro-cotizacion[aria-expanded="true"],
+.boton-filtro-cotizacion.filtro-activo {
+    color: var(--color-white);
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.boton-filtro-cotizacion.orden-ascendente::after,
+.boton-filtro-cotizacion.orden-descendente::after {
+    margin-left: 2px;
+    font-size: 10px;
+}
+
+.boton-filtro-cotizacion.orden-ascendente::after {
+    content: "\2191";
+}
+
+.boton-filtro-cotizacion.orden-descendente::after {
+    content: "\2193";
+}
+
+.menu-filtros-cotizaciones {
+    position: fixed;
+    z-index: 9999;
+    display: grid;
+    width: 250px;
+    max-width: calc(100vw - 24px);
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 7px;
+    color: var(--color-gray-dark);
+    background: var(--color-white);
+    box-shadow: 0 5px 18px rgba(0, 0, 0, 0.2);
+    box-sizing: border-box;
+}
+
+.menu-filtros-cotizaciones[hidden] {
+    display: none;
+}
+
+.titulo-filtro-cotizacion {
+    color: var(--color-primary-dark);
+    font-size: 13px;
+}
+
+.entrada-filtro-cotizacion,
+.orden-filtro-cotizacion {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 7px 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 5px;
+    color: var(--color-gray-dark);
+    background: var(--color-white);
+    font: inherit;
+}
+
+.entrada-filtro-cotizacion {
+    height: 34px;
+}
+
+.limpiar-filtros-cotizaciones {
+    justify-self: end;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: 4px;
+    color: var(--color-primary);
+    background: transparent;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.limpiar-filtros-cotizaciones:hover,
+.limpiar-filtros-cotizaciones:focus-visible {
+    background: var(--color-light);
+    text-decoration: underline;
+}
+
+.sin-resultados-filtro {
+    padding: 20px 12px !important;
+    color: var(--color-gray-dark);
     text-align: center;
 }
 

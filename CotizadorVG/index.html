@@ -296,7 +296,13 @@
                                 <small id="ayudaComision">Mínimo permitido: 10%. Máximo permitido: 30%.</small>
                             </div>
                             <div class="form-group">
-                                <label for="retorno">Retorno %</label>
+                                <div class="retorno-label-ayuda">
+                                    <label for="retorno">Retorno %</label>
+                                    <span class="retorno-ayuda-contenedor">
+                                        <button class="retorno-ayuda-icono" type="button" aria-label="Información sobre retorno" aria-describedby="ayudaRetornoDescripcion">!</button>
+                                        <span id="ayudaRetornoDescripcion" class="retorno-tooltip" role="tooltip">El retorno es un porcentaje de las primas que SURA reconoce al tomador de la póliza como compensación por las actividades administrativas y de recaudo que realiza.</span>
+                                    </span>
+                                </div>
                                 <input type="number" id="retorno" min="0" max="30" step="0.1" value="0" placeholder="Ej: 0" aria-describedby="ayudaRetorno">
                                 <small id="ayudaRetorno">Comisión + Retorno no puede superar el 40%.</small>
                             </div>
