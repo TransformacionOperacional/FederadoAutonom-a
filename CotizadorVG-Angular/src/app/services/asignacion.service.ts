@@ -368,7 +368,7 @@ export class AsignacionService {
        ============================================================ */
 
     agregarDetalleRestriccionPlan(plan: any, detalle: any): void {
-        if (!detalle.coberturasExcluidas.length) return;
+        if (!detalle.coberturasExcluidas.length && detalle.tipo !== 'parentesco') return;
         if (!Array.isArray(plan.detalleRestricciones)) plan.detalleRestricciones = [];
         const existente = plan.detalleRestricciones.find((item: any) =>
             item.tipo === detalle.tipo && item.parentesco === detalle.parentesco
@@ -390,6 +390,8 @@ export class AsignacionService {
     /** Modelo de obtenerDetalleRestriccionesPlan (el original devolvía HTML; [] equivale a ''). */
     obtenerDetalleRestriccionesPlan(plan: any): DetalleRestriccionVista[] {
         const estado = this.estado;
+        const planOrigen = estado.planes.find((item: any) => item.id === plan.planBaseId);
+        const nombrePlanOrigen = planOrigen ? this.obtenerNombreCortoPlan(planOrigen) : 'el plan original';
         let detalleRestricciones = Array.isArray(plan.detalleRestricciones) ? plan.detalleRestricciones : [];
         if (detalleRestricciones.length === 0 && (plan.generadoPorEdad || plan.generadoPorParentesco)) {
             const planBase = estado.planes.find((item: any) => item.id === plan.planBaseId);
@@ -406,7 +408,7 @@ export class AsignacionService {
                     ...(plan.generadoPorEdad && coberturasExcluidas.length > 0
                         ? [{ tipo: 'edad', coberturasExcluidas }]
                         : []),
-                    ...(plan.generadoPorParentesco && coberturasExcluidas.length > 0
+                    ...(plan.generadoPorParentesco
                         ? [{
                             tipo: 'parentesco',
                             parentesco: plan.parentescoRestriccion,
@@ -429,10 +431,15 @@ export class AsignacionService {
             ).join(', ');
             const motivo = detalle.tipo === 'edad'
                 ? 'Restricción por edad'
-                : `Restricción por parentesco: ${NOMBRES_PARENTESCO_RESTRICCION[detalle.parentesco] || detalle.parentesco}`;
+                : `Separación por parentesco: ${NOMBRES_PARENTESCO_RESTRICCION[detalle.parentesco] || detalle.parentesco}`;
+            const detalleCoberturas = detalle.tipo === 'edad'
+                ? `Coberturas excluidas: ${exclusiones}.`
+                : (exclusiones
+                    ? `Coberturas excluidas: ${exclusiones}.`
+                    : `Este plan conserva las coberturas del ${nombrePlanOrigen} y se creó únicamente para separar a los familiares de los Afiliados principales.`);
             return {
                 motivo,
-                detalle: `Coberturas excluidas: ${exclusiones}.${afectados.length ? ` Personas afectadas: ${afectados.length}.` : ''}`
+                detalle: `${detalleCoberturas}${afectados.length ? ` Personas afectadas: ${afectados.length}.` : ''}`
             };
         });
     }
