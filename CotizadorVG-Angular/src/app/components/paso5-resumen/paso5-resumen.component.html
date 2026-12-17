@@ -70,12 +70,26 @@
                         </header>
 
                         @if (tarjeta.tieneTabla) {
+                            @if (pagina.listadoVisible) {
+                                <div class="detalle-asegurados-toolbar">
+                                    <label [for]="'filtro-documento-calculos-' + tarjeta.llave">Documentos</label>
+                                    <input [id]="'filtro-documento-calculos-' + tarjeta.llave"
+                                           class="filtro-documento-calculos"
+                                           type="search"
+                                           placeholder="Ej.: 1012345680, 1012345681"
+                                           [value]="calculo.filtrosCalculosDocumentos.get(tarjeta.llave) || ''"
+                                           (input)="alFiltrarPorDocumento(tarjeta.llave, $any($event.target))"
+                                           aria-label="Filtrar uno o varios documentos separados por coma, punto y coma o salto de línea"
+                                           title="Separa varios documentos con coma (,), punto y coma (;) o salto de línea">
+                                </div>
+                            }
                             <div style="overflow-x:auto;">
                                 <table class="table-editable tabla-calculos">
                                     <thead>
                                         <tr>
                                             <th>Documento</th>
                                             <th>Edad</th>
+                                            <th>Prima total por persona</th>
                                             @for (cobertura of tarjeta.coberturas; track cobertura.codigo) {
                                                 <th>{{ cobertura.encabezadoValor }}</th>
                                                 <th>{{ cobertura.encabezadoPrima }}</th>
@@ -88,6 +102,7 @@
                                                 <tr>
                                                     <td>{{ fila.documento }}</td>
                                                     <td>{{ fila.edad }}</td>
+                                                    <td>{{ fila.primaTotalPersona }}</td>
                                                     @for (celda of fila.celdas; track $index) {
                                                         <td>{{ celda.valorAsegurado }}</td>
                                                         <td>{{ celda.prima }}</td>
@@ -98,7 +113,7 @@
                                     </tbody>
                                     <tfoot>
                                         <tr class="tasa-unica-row">
-                                            <td colspan="2"><strong>{{ tarjeta.etiquetaTotalesCobertura }}</strong></td>
+                                            <td colspan="3"><strong>{{ tarjeta.etiquetaTotalesCobertura }}</strong></td>
                                             @for (total of tarjeta.totalesCobertura; track $index) {
                                                 <td><strong>{{ total.valorAsegurado }}</strong></td>
                                                 <td><strong>{{ total.prima }}</strong></td>

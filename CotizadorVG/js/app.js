@@ -2942,6 +2942,7 @@ function renderizarResumenCredibilidad() {
 let registrosPorPaginaCalculos = 10;
 const paginasCalculos = new Map();
 const filasCalculosPorPlan = new Map();
+const filtrosCalculosDocumentos = new Map();
 // Último cálculo de la pantalla de cálculos con credibilidad; lo usa el PDF.
 let resumenCotizacion = null;
 const REGISTROS_POR_PAGINA_CALCULOS_MIN = 10;
@@ -2956,13 +2957,30 @@ function renderizarPaginaCalculosPlan(llave) {
     const tbody = document.querySelector(`tbody[data-calculos-plan="${llave}"]`);
     if (!tbody) return;
 
-    const filas = filasCalculosPorPlan.get(llave) || [];
+    const todasLasFilas = filasCalculosPorPlan.get(llave) || [];
+    const textoFiltro = filtrosCalculosDocumentos.get(llave) || '';
+    const documentosFiltro = String(textoFiltro)
+        .split(/[,;\n]+/)
+        .map(documento => normalizarTexto(documento.trim()))
+        .filter(Boolean);
+    const tieneVariosDocumentos = documentosFiltro.length > 1;
+    const filtro = normalizarTexto(textoFiltro.trim());
+    const filas = tieneVariosDocumentos
+        ? todasLasFilas.filter(fila => {
+            const documento = normalizarTexto(typeof fila === 'string' ? '' : String(fila.documento));
+            return documentosFiltro.includes(documento);
+        })
+        : filtro
+        ? todasLasFilas.filter(fila => normalizarTexto(typeof fila === 'string'
+            ? ''
+            : String(fila.documento)).includes(filtro))
+        : todasLasFilas;
     const totalPaginas = Math.max(1, Math.ceil(filas.length / registrosPorPaginaCalculos));
     const pagina = Math.min(Math.max(1, paginasCalculos.get(llave) || 1), totalPaginas);
     paginasCalculos.set(llave, pagina);
     const inicio = (pagina - 1) * registrosPorPaginaCalculos;
     const visibles = filas.slice(inicio, inicio + registrosPorPaginaCalculos);
-    tbody.innerHTML = visibles.join('');
+    tbody.innerHTML = visibles.map(fila => typeof fila === 'string' ? fila : fila.html).join('');
 
     const barra = document.querySelector(`[data-paginacion-calculos="${llave}"]`);
     if (!barra) return;
@@ -2999,6 +3017,13 @@ function renderizarBarraPaginacionCalculos(llave) {
 
 function configurarPaginacionCalculos() {
     const contenedor = document.querySelector('.calculos-container');
+    contenedor?.addEventListener('input', evento => {
+        if (!evento.target.matches('input[data-filtro-documento-calculos]')) return;
+        const llave = evento.target.dataset.filtroDocumentoCalculos;
+        filtrosCalculosDocumentos.set(llave, evento.target.value);
+        paginasCalculos.set(llave, 1);
+        renderizarPaginaCalculosPlan(llave);
+    });
     contenedor?.addEventListener('click', evento => {
         const botonListado = evento.target.closest('button[data-accion-calculos="toggle-asegurados"]');
         if (botonListado) {
@@ -3006,6 +3031,9 @@ function configurarPaginacionCalculos() {
             if (!listado) return;
             const expandido = listado.hidden;
             listado.hidden = !expandido;
+            const llave = listado.dataset.calculosPlan;
+            const detalleToolbar = document.getElementById(`toolbar-detalle-asegurados-${llave}`);
+            if (detalleToolbar) detalleToolbar.hidden = !expandido;
             renderizarPaginaCalculosPlan(listado.dataset.calculosPlan);
             botonListado.setAttribute('aria-expanded', String(expandido));
             botonListado.textContent = expandido
@@ -3127,7 +3155,7 @@ function renderizarTablaCalculos(mostrarSinCredibilidad = false) {
     const tarjetasPlanes = gruposPlanes.map(({ plan, asegurados }) => {
         const coberturas = plan ? obtenerCoberturasPlan(plan) : [];
         const secuenciaPlan = plan ? `PLAN ${++numeroPlan} DE ${cantidadPlanesConAsegurados}` : 'SIN PLAN ASIGNADO';
-        const columnas = 2 + coberturas.length * 2;
+        const columnas = 3 + coberturas.length * 2;
         let primaTotalPlan = 0;
         const totalesPlanPorCobertura = new Map(coberturas.map(cobertura => [cobertura.codigo, {
             nombre: cobertura.nombre || cobertura.codigo,
@@ -3135,6 +3163,7 @@ function renderizarTablaCalculos(mostrarSinCredibilidad = false) {
             prima: 0
         }]));
         const filas = asegurados.map(asegurado => {
+            let primaIndividual = 0;
             const celdas = coberturas.map(cobertura => {
                 const deducible = obtenerDeducibleCoberturaPlan(plan, cobertura.codigo);
                 const tasaComercial = obtenerTasaPorEdad(cobertura, asegurado.edad, deducible, plan);
@@ -3146,13 +3175,19 @@ function renderizarTablaCalculos(mostrarSinCredibilidad = false) {
                     : tasaCredibilidad !== undefined
                         ? Math.round(valorAsegurado * tasa * 100) / 100
                         : calcularPrimaCobertura(cobertura, valorAsegurado, asegurado.edad, deducible, plan);
-                if (prima !== null) primaTotalPlan += prima;
+                if (prima !== null) {
+                    primaTotalPlan += prima;
+                    primaIndividual += prima;
+                }
                 const totalPlan = totalesPlanPorCobertura.get(cobertura.codigo);
                 if (valorAsegurado !== null) totalPlan.valorAsegurado += valorAsegurado;
                 if (prima !== null) totalPlan.prima += prima;
                 return `<td>${valorAsegurado === null ? '—' : formatearDinero(valorAsegurado)}</td><td>${prima === null ? '—' : formatearDinero(prima)}</td>`;
             }).join('');
-            return `<tr><td>${asegurado.numeroDocumento || '—'}</td><td>${asegurado.edad ?? '—'}</td>${celdas}</tr>`;
+            return {
+                documento: String(asegurado.numeroDocumento || '—'),
+                html: `<tr><td>${asegurado.numeroDocumento || '—'}</td><td>${asegurado.edad ?? '—'}</td><td>${formatearDinero(primaIndividual)}</td>${celdas}</tr>`
+            };
         });
         if (plan) filasCalculosPorPlan.set(plan.id, filas);
 
@@ -3172,7 +3207,7 @@ function renderizarTablaCalculos(mostrarSinCredibilidad = false) {
                 totalesPolizaPorCobertura.set(cobertura.codigo, totalPoliza);
             });
         }
-        const filaTotalesCobertura = `<tr class="tasa-unica-row"><td colspan="2"><strong>Totales por cobertura ${plan?.nombre || ''}</strong></td>${coberturas.map(cobertura => {
+        const filaTotalesCobertura = `<tr class="tasa-unica-row"><td colspan="3"><strong>Totales por cobertura ${plan?.nombre || ''}</strong></td>${coberturas.map(cobertura => {
             const total = totalesPlanPorCobertura.get(cobertura.codigo);
             return `<td><strong>${formatearDinero(total.valorAsegurado)}</strong></td><td><strong>${formatearDinero(total.prima)}</strong></td>`;
         }).join('')}</tr>`;
@@ -3184,7 +3219,11 @@ function renderizarTablaCalculos(mostrarSinCredibilidad = false) {
                     <div><span>Prima ${estado.poliza.formaPago || 'Anual'} por asegurado</span><strong>${plan ? formatearPrimaPorAsegurado(primaTotalPlan, asegurados.length) : '—'}</strong></div>
                 </div>
             </header>
-            ${plan ? `<div style="overflow-x:auto;"><table class="table-editable tabla-calculos"><thead><tr><th>Documento</th><th>Edad</th>${coberturas.map(cobertura => `<th>Valor aseg. ${obtenerNombreComercialCobertura(cobertura.codigo)}</th><th>Prima ${obtenerNombreComercialCobertura(cobertura.codigo)}</th>`).join('')}</tr></thead><tbody id="listado-asegurados-${plan.id}" data-calculos-plan="${plan.id}" hidden></tbody><tfoot>${filaTotalesCobertura}<tr><td colspan="${columnas - 1}"><strong>Prima total ${plan.nombre}</strong></td><td><strong>${formatearDinero(primaTotalPlan)}</strong></td></tr></tfoot></table></div>${renderizarBarraPaginacionCalculos(plan.id)}` : ''}
+            ${plan ? `<div class="detalle-asegurados-toolbar" id="toolbar-detalle-asegurados-${plan.id}" hidden>
+                <label for="filtro-documento-calculos-${plan.id}">Documentos</label>
+                <input id="filtro-documento-calculos-${plan.id}" class="filtro-documento-calculos" type="search" placeholder="Ej.: 1012345680, 1012345681" value="${escaparHTML(filtrosCalculosDocumentos.get(plan.id) || '')}" data-filtro-documento-calculos="${escaparHTML(plan.id)}" aria-label="Filtrar uno o varios documentos separados por coma, punto y coma o salto de línea" title="Separa varios documentos con coma (,), punto y coma (;) o salto de línea">
+            </div>
+            <div style="overflow-x:auto;"><table class="table-editable tabla-calculos"><thead><tr><th>Documento</th><th>Edad</th><th>Prima total por persona</th>${coberturas.map(cobertura => `<th>Valor aseg. ${obtenerNombreComercialCobertura(cobertura.codigo)}</th><th>Prima ${obtenerNombreComercialCobertura(cobertura.codigo)}</th>`).join('')}</tr></thead><tbody id="listado-asegurados-${plan.id}" data-calculos-plan="${plan.id}" hidden></tbody><tfoot>${filaTotalesCobertura}<tr><td colspan="${columnas - 1}"><strong>Prima total ${plan.nombre}</strong></td><td><strong>${formatearDinero(primaTotalPlan)}</strong></td></tr></tfoot></table></div>${renderizarBarraPaginacionCalculos(plan.id)}` : ''}
             ${plan && mostrarTasasCobertura ? renderizarTablaTasaPorCobertura(
                 renderizarFilasTasaPorCobertura(totalesPlanPorCobertura),
                 '',

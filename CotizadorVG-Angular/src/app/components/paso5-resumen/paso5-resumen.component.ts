@@ -92,6 +92,10 @@ export class Paso5ResumenComponent implements OnInit {
     campo.value = String(this.calculo.establecerRegistrosPorPaginaCalculos(campo.value));
   }
 
+  alFiltrarPorDocumento(llave: string, campo: HTMLInputElement): void {
+    this.calculo.filtrarCalculosPorDocumento(llave, campo.value);
+  }
+
   /* ---------- Forma de pago ---------- */
 
   /** Click en una opción de fraccionamiento; ignora los clicks del selector de tipo de pago mensual. */

@@ -72,6 +72,7 @@ export interface CeldaCalculoCobertura {
 export interface FilaCalculoAsegurado {
     documento: string | number;
     edad: string | number;
+    primaTotalPersona: string;
     /** Una celda por cobertura del plan, en el mismo orden que `TarjetaCalculoPlan.coberturas`. */
     celdas: CeldaCalculoCobertura[];
 }
@@ -207,6 +208,7 @@ export class CalculoService {
     registrosPorPaginaCalculos = 10;
     readonly paginasCalculos = new Map<string, number>();
     readonly filasCalculosPorPlan = new Map<string, FilaCalculoAsegurado[]>();
+    readonly filtrosCalculosDocumentos = new Map<string, string>();
     /** Llaves de plan cuyo listado de asegurados está desplegado (equivale a `tbody.hidden === false`). */
     readonly listadosCalculosExpandidos = new Set<string>();
 
@@ -1215,7 +1217,7 @@ export class CalculoService {
         modelo.planes = gruposPlanes.map(({ plan, asegurados }) => {
             const coberturas: any[] = plan ? this.planService.obtenerCoberturasPlan(plan) : [];
             const secuenciaPlan = plan ? `PLAN ${++numeroPlan} DE ${cantidadPlanesConAsegurados}` : 'SIN PLAN ASIGNADO';
-            const columnas = 2 + coberturas.length * 2;
+            const columnas = 3 + coberturas.length * 2;
             let primaTotalPlan = 0;
             const totalesPlanPorCobertura = new Map<string, { nombre: string; valorAsegurado: number; prima: number }>(
                 coberturas.map(cobertura => [cobertura.codigo, {
@@ -1225,6 +1227,7 @@ export class CalculoService {
                 }] as [string, { nombre: string; valorAsegurado: number; prima: number }])
             );
             const filas: FilaCalculoAsegurado[] = asegurados.map(asegurado => {
+                let primaIndividual = 0;
                 const celdas: CeldaCalculoCobertura[] = coberturas.map(cobertura => {
                     const deducible = this.planService.obtenerDeducibleCoberturaPlan(plan, cobertura.codigo);
                     const tasaComercial = this.obtenerTasaPorEdad(cobertura, asegurado.edad, deducible, plan);
@@ -1236,7 +1239,10 @@ export class CalculoService {
                         : tasaCredibilidad !== undefined
                             ? Math.round(valorAsegurado * tasa * 100) / 100
                             : this.calcularPrimaCobertura(cobertura, valorAsegurado, asegurado.edad, deducible, plan);
-                    if (prima !== null) primaTotalPlan += prima;
+                    if (prima !== null) {
+                        primaTotalPlan += prima;
+                        primaIndividual += prima;
+                    }
                     const totalPlan = totalesPlanPorCobertura.get(cobertura.codigo)!;
                     if (valorAsegurado !== null) totalPlan.valorAsegurado += valorAsegurado;
                     if (prima !== null) totalPlan.prima += prima;
@@ -1245,7 +1251,12 @@ export class CalculoService {
                         prima: prima === null ? '—' : formatearDinero(prima)
                     };
                 });
-                return { documento: asegurado.numeroDocumento || '—', edad: asegurado.edad ?? '—', celdas };
+                return {
+                    documento: asegurado.numeroDocumento || '—',
+                    edad: asegurado.edad ?? '—',
+                    primaTotalPersona: formatearDinero(primaIndividual),
+                    celdas
+                };
             });
             if (plan) this.filasCalculosPorPlan.set(plan.id, filas);
 
@@ -1385,7 +1396,17 @@ export class CalculoService {
      * se deshabilitan con `enPrimera` y siguiente/última con `enUltima`.
      */
     obtenerPaginaCalculosPlan(llave: string): PaginaCalculosPlan {
-        const filas = this.filasCalculosPorPlan.get(llave) || [];
+        const todasLasFilas = this.filasCalculosPorPlan.get(llave) || [];
+        const textoFiltro = String(this.filtrosCalculosDocumentos.get(llave) || '').trim();
+        const documentosFiltro = textoFiltro
+            .split(/[,;\n]+/)
+            .map(documento => documento.trim().toLowerCase())
+            .filter(Boolean);
+        const filas = documentosFiltro.length > 1
+            ? todasLasFilas.filter(fila => documentosFiltro.includes(String(fila.documento).trim().toLowerCase()))
+            : documentosFiltro.length === 1
+            ? todasLasFilas.filter(fila => String(fila.documento).toLowerCase().includes(documentosFiltro[0]))
+            : todasLasFilas;
         const totalPaginas = Math.max(1, Math.ceil(filas.length / this.registrosPorPaginaCalculos));
         const pagina = Math.min(Math.max(1, this.paginasCalculos.get(llave) || 1), totalPaginas);
         this.paginasCalculos.set(llave, pagina);
@@ -1404,6 +1425,12 @@ export class CalculoService {
             enPrimera: pagina <= 1,
             enUltima: pagina >= totalPaginas
         };
+    }
+
+    /** Filtra el detalle de un plan por número de documento. */
+    filtrarCalculosPorDocumento(llave: string, documento: string): void {
+        this.filtrosCalculosDocumentos.set(llave, documento);
+        this.paginasCalculos.set(llave, 1);
     }
 
     /** Botón 'Ver asegurados' / 'Ocultar asegurados' de la tarjeta del plan. Devuelve el nuevo estado (true = expandido). */
