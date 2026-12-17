@@ -93,6 +93,9 @@
                 <tr>
                     <th>Documento</th>
                     <th>Tipo de asegurado</th>
+                    @if (aseguradoService.esModalidadContributiva()) {
+                        <th>Documento afiliado principal</th>
+                    }
                     <th>Edad</th>
                     <th>Grupo</th>
                     <th>Valor asegurado</th>
@@ -104,6 +107,9 @@
                     <tr>
                         <td>{{ fila.numeroDocumento }}</td>
                         <td>{{ fila.tipoAsegurado }}</td>
+                        @if (aseguradoService.esModalidadContributiva()) {
+                            <td>{{ fila.documentoPrincipal }}</td>
+                        }
                         <td>{{ fila.edad }}</td>
                         <td>{{ fila.grupo }}</td>
                         <td>{{ fila.valorAseguradoTexto }}</td>
@@ -115,7 +121,7 @@
                 }
                 @if (pagina.mensajeVacio) {
                     <tr>
-                        <td colspan="6" class="text-center text-muted">{{ pagina.mensajeVacio }}</td>
+                        <td [attr.colspan]="aseguradoService.esModalidadContributiva() ? 7 : 6" class="text-center text-muted">{{ pagina.mensajeVacio }}</td>
                     </tr>
                 }
             </tbody>

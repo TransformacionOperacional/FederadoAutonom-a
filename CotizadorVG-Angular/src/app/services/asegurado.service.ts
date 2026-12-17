@@ -34,6 +34,7 @@ export interface FilaAsegurado {
     id: string;
     numeroDocumento: string;
     tipoAsegurado: string;
+    documentoPrincipal: string;
     edad: any;
     grupo: string;
     valorAseguradoTexto: string;
@@ -506,6 +507,9 @@ export class AseguradoService {
                 id: asegurado.id,
                 numeroDocumento: asegurado.numeroDocumento,
                 tipoAsegurado: asegurado.tipoAsegurado || '—',
+                documentoPrincipal: asegurado.tipoAsegurado === 'Afiliado principal'
+                    ? '—'
+                    : (asegurado.aseguradoPrincipal || '—'),
                 edad: asegurado.edad,
                 grupo: asegurado.grupo || '—',
                 valorAseguradoTexto: valorAsegurado > 0 ? formatearDinero(valorAsegurado) : '—'
