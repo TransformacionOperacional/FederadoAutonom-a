@@ -42,6 +42,7 @@ export interface FilaPlanAsignadoVista {
     /** true => se pinta el botón `i` (`.plan-restriccion-info`) que abre modalRestriccionPlan. */
     tieneRestricciones: boolean;
     coberturas: string;
+    tipoFamiliar: string;
     valorVida: string;
     numAsegurados: number;
     edadMaxima: string;
@@ -327,6 +328,7 @@ export class AsignacionService {
                 nombre: this.obtenerNombreCortoPlan(plan),
                 tieneRestricciones: this.obtenerDetalleRestriccionesPlan(plan).length > 0,
                 coberturas: this.formatearCoberturasPlan(plan),
+                tipoFamiliar: this.obtenerTiposFamiliaresPlan(plan),
                 valorVida: formatearDinero(this.obtenerValorAseguradoVidaPlan(plan)),
                 numAsegurados: (plan.asegurados || []).length,
                 edadMaxima: this.formatearEdadMaximaPlan(plan)
@@ -1095,6 +1097,37 @@ export class AsignacionService {
                 });
             }
         });
+    }
+
+    obtenerTiposFamiliaresPlan(plan: any): string {
+        if (!plan?.generadoPorParentesco) {
+            const tipos = new Set<string>();
+            (plan?.asegurados || []).forEach((aseguradoId: string) => {
+                const asegurado = this.estado.asegurados.find((item: any) => item.id === aseguradoId);
+                if (asegurado?.tipoAsegurado) {
+                    tipos.add(asegurado.tipoAsegurado === 'Afiliado principal' || asegurado.tipoAsegurado === 'Empleado'
+                        ? 'Asegurado principal'
+                        : asegurado.tipoAsegurado);
+                }
+            });
+            if (tipos.size === 0 && (plan?.asegurados || []).length > 0) return 'Asegurado principal';
+            return tipos.size > 0 ? [...tipos].join(', ') : '—';
+        }
+        const tipos = new Set<string>();
+        (plan.asegurados || []).forEach((aseguradoId: string) => {
+            const asegurado = this.estado.asegurados.find((item: any) => item.id === aseguradoId);
+            if (asegurado?.tipoAsegurado && asegurado.tipoAsegurado !== 'Afiliado principal') {
+                tipos.add(asegurado.tipoAsegurado);
+            }
+        });
+        if (tipos.size === 0) {
+            (plan.parentescosRestriccion || [plan.parentescoRestriccion])
+                .filter(Boolean)
+                .forEach((tipo: string) => tipos.add(tipo === 'Afiliado principal' || tipo === 'Empleado'
+                    ? 'Asegurado principal'
+                    : tipo));
+        }
+        return tipos.size > 0 ? [...tipos].join(', ') : '—';
     }
 
     formatearCoberturasPlan(plan: any): string {

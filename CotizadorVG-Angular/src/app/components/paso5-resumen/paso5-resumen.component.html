@@ -89,6 +89,7 @@
                                         <tr>
                                             <th>Documento</th>
                                             <th>Edad</th>
+                                            <th>Tipo de asegurado</th>
                                             <th>Prima total por persona</th>
                                             @for (cobertura of tarjeta.coberturas; track cobertura.codigo) {
                                                 <th>{{ cobertura.encabezadoValor }}</th>
@@ -102,6 +103,7 @@
                                                 <tr>
                                                     <td>{{ fila.documento }}</td>
                                                     <td>{{ fila.edad }}</td>
+                                                    <td>{{ fila.tipoFamiliar }}</td>
                                                     <td>{{ fila.primaTotalPersona }}</td>
                                                     @for (celda of fila.celdas; track $index) {
                                                         <td>{{ celda.valorAsegurado }}</td>
@@ -113,7 +115,7 @@
                                     </tbody>
                                     <tfoot>
                                         <tr class="tasa-unica-row">
-                                            <td colspan="3"><strong>{{ tarjeta.etiquetaTotalesCobertura }}</strong></td>
+                                            <td colspan="4"><strong>{{ tarjeta.etiquetaTotalesCobertura }}</strong></td>
                                             @for (total of tarjeta.totalesCobertura; track $index) {
                                                 <td><strong>{{ total.valorAsegurado }}</strong></td>
                                                 <td><strong>{{ total.prima }}</strong></td>

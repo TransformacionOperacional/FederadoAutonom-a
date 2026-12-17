@@ -3155,7 +3155,7 @@ function renderizarTablaCalculos(mostrarSinCredibilidad = false) {
     const tarjetasPlanes = gruposPlanes.map(({ plan, asegurados }) => {
         const coberturas = plan ? obtenerCoberturasPlan(plan) : [];
         const secuenciaPlan = plan ? `PLAN ${++numeroPlan} DE ${cantidadPlanesConAsegurados}` : 'SIN PLAN ASIGNADO';
-        const columnas = 3 + coberturas.length * 2;
+        const columnas = 4 + coberturas.length * 2;
         let primaTotalPlan = 0;
         const totalesPlanPorCobertura = new Map(coberturas.map(cobertura => [cobertura.codigo, {
             nombre: cobertura.nombre || cobertura.codigo,
@@ -3164,6 +3164,9 @@ function renderizarTablaCalculos(mostrarSinCredibilidad = false) {
         }]));
         const filas = asegurados.map(asegurado => {
             let primaIndividual = 0;
+            const tipoFamiliar = asegurado.tipoAsegurado === 'Afiliado principal' || asegurado.tipoAsegurado === 'Empleado'
+                ? 'Asegurado principal'
+                : (asegurado.tipoAsegurado || (!plan?.generadoPorParentesco ? 'Asegurado principal' : '—'));
             const celdas = coberturas.map(cobertura => {
                 const deducible = obtenerDeducibleCoberturaPlan(plan, cobertura.codigo);
                 const tasaComercial = obtenerTasaPorEdad(cobertura, asegurado.edad, deducible, plan);
@@ -3186,7 +3189,7 @@ function renderizarTablaCalculos(mostrarSinCredibilidad = false) {
             }).join('');
             return {
                 documento: String(asegurado.numeroDocumento || '—'),
-                html: `<tr><td>${asegurado.numeroDocumento || '—'}</td><td>${asegurado.edad ?? '—'}</td><td>${formatearDinero(primaIndividual)}</td>${celdas}</tr>`
+                html: `<tr><td>${asegurado.numeroDocumento || '—'}</td><td>${asegurado.edad ?? '—'}</td><td>${tipoFamiliar}</td><td>${formatearDinero(primaIndividual)}</td>${celdas}</tr>`
             };
         });
         if (plan) filasCalculosPorPlan.set(plan.id, filas);
@@ -3207,7 +3210,7 @@ function renderizarTablaCalculos(mostrarSinCredibilidad = false) {
                 totalesPolizaPorCobertura.set(cobertura.codigo, totalPoliza);
             });
         }
-        const filaTotalesCobertura = `<tr class="tasa-unica-row"><td colspan="3"><strong>Totales por cobertura ${plan?.nombre || ''}</strong></td>${coberturas.map(cobertura => {
+        const filaTotalesCobertura = `<tr class="tasa-unica-row"><td colspan="4"><strong>Totales por cobertura ${plan?.nombre || ''}</strong></td>${coberturas.map(cobertura => {
             const total = totalesPlanPorCobertura.get(cobertura.codigo);
             return `<td><strong>${formatearDinero(total.valorAsegurado)}</strong></td><td><strong>${formatearDinero(total.prima)}</strong></td>`;
         }).join('')}</tr>`;
@@ -3223,7 +3226,7 @@ function renderizarTablaCalculos(mostrarSinCredibilidad = false) {
                 <label for="filtro-documento-calculos-${plan.id}">Documentos</label>
                 <input id="filtro-documento-calculos-${plan.id}" class="filtro-documento-calculos" type="search" placeholder="Ej.: 1012345680, 1012345681" value="${escaparHTML(filtrosCalculosDocumentos.get(plan.id) || '')}" data-filtro-documento-calculos="${escaparHTML(plan.id)}" aria-label="Filtrar uno o varios documentos separados por coma, punto y coma o salto de línea" title="Separa varios documentos con coma (,), punto y coma (;) o salto de línea">
             </div>
-            <div style="overflow-x:auto;"><table class="table-editable tabla-calculos"><thead><tr><th>Documento</th><th>Edad</th><th>Prima total por persona</th>${coberturas.map(cobertura => `<th>Valor aseg. ${obtenerNombreComercialCobertura(cobertura.codigo)}</th><th>Prima ${obtenerNombreComercialCobertura(cobertura.codigo)}</th>`).join('')}</tr></thead><tbody id="listado-asegurados-${plan.id}" data-calculos-plan="${plan.id}" hidden></tbody><tfoot>${filaTotalesCobertura}<tr><td colspan="${columnas - 1}"><strong>Prima total ${plan.nombre}</strong></td><td><strong>${formatearDinero(primaTotalPlan)}</strong></td></tr></tfoot></table></div>${renderizarBarraPaginacionCalculos(plan.id)}` : ''}
+            <div style="overflow-x:auto;"><table class="table-editable tabla-calculos"><thead><tr><th>Documento</th><th>Edad</th><th>Tipo de asegurado</th><th>Prima total por persona</th>${coberturas.map(cobertura => `<th>Valor aseg. ${obtenerNombreComercialCobertura(cobertura.codigo)}</th><th>Prima ${obtenerNombreComercialCobertura(cobertura.codigo)}</th>`).join('')}</tr></thead><tbody id="listado-asegurados-${plan.id}" data-calculos-plan="${plan.id}" hidden></tbody><tfoot>${filaTotalesCobertura}<tr><td colspan="${columnas - 1}"><strong>Prima total ${plan.nombre}</strong></td><td><strong>${formatearDinero(primaTotalPlan)}</strong></td></tr></tfoot></table></div>${renderizarBarraPaginacionCalculos(plan.id)}` : ''}
             ${plan && mostrarTasasCobertura ? renderizarTablaTasaPorCobertura(
                 renderizarFilasTasaPorCobertura(totalesPlanPorCobertura),
                 '',
@@ -6198,7 +6201,7 @@ function renderizarAsignacionPlanes() {
 
     if (estado.planes.length === 0) {
         cuerpoRangos.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Crea al menos un plan en el paso de coberturas.</td></tr>';
-        cuerpoPlanesAsignados.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Aún no hay planes asignados.</td></tr>';
+        cuerpoPlanesAsignados.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Aún no hay planes asignados.</td></tr>';
         cuerpoAsignacion.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No hay planes disponibles para asignar.</td></tr>';
         document.getElementById('paginacionAsignacion')?.setAttribute('hidden', '');
         actualizarContadorSeleccionAsignacion();
@@ -6227,10 +6230,11 @@ function renderizarAsignacionPlanes() {
         <tr>
             <td>${obtenerNombreCortoPlan(plan)}${renderizarInfoRestriccionesPlan(plan)}</td>
             <td>${formatearCoberturasPlan(plan)}</td>
+            <td>${obtenerTiposFamiliaresPlan(plan)}</td>
             <td>${formatearDinero(obtenerValorAseguradoVidaPlan(plan))}</td>
             <td>${(plan.asegurados || []).length}</td>
             <td>${formatearEdadMaximaPlan(plan)}</td>
-        </tr>`).join('') : '<tr><td colspan="5" class="text-center text-muted">Aún no hay planes asignados.</td></tr>';
+        </tr>`).join('') : '<tr><td colspan="6" class="text-center text-muted">Aún no hay planes asignados.</td></tr>';
 
     const opcionesPlanes = estado.planes.map(plan => `<option value="${plan.id}">${obtenerNombreCortoPlan(plan)}</option>`).join('');
     const filtroPlan = document.getElementById('filtroAsignacionPlan');
@@ -7182,6 +7186,35 @@ function sincronizarCoberturasAseguradoConPlan(asegurado, plan) {
             });
         }
     });
+}
+
+function obtenerTiposFamiliaresPlan(plan) {
+    if (!plan?.generadoPorParentesco) {
+        const tipos = new Set();
+        (plan?.asegurados || []).forEach(aseguradoId => {
+            const asegurado = estado.asegurados.find(item => item.id === aseguradoId);
+            if (asegurado?.tipoAsegurado) {
+                tipos.add(asegurado.tipoAsegurado === 'Afiliado principal' || asegurado.tipoAsegurado === 'Empleado'
+                    ? 'Asegurado principal'
+                    : asegurado.tipoAsegurado);
+            }
+        });
+        if (tipos.size === 0 && (plan?.asegurados || []).length > 0) return 'Asegurado principal';
+        return tipos.size > 0 ? [...tipos].join(', ') : '—';
+    }
+    const tipos = new Set();
+    (plan.asegurados || []).forEach(aseguradoId => {
+        const asegurado = estado.asegurados.find(item => item.id === aseguradoId);
+        if (asegurado?.tipoAsegurado && asegurado.tipoAsegurado !== 'Afiliado principal') {
+            tipos.add(asegurado.tipoAsegurado);
+        }
+    });
+    if (tipos.size === 0) {
+        (plan.parentescosRestriccion || [plan.parentescoRestriccion])
+            .filter(Boolean)
+            .forEach(tipo => tipos.add(tipo));
+    }
+    return tipos.size > 0 ? [...tipos].join(', ') : '—';
 }
 
 function formatearCoberturasPlan(plan) {

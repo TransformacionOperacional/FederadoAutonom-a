@@ -72,6 +72,7 @@ export interface CeldaCalculoCobertura {
 export interface FilaCalculoAsegurado {
     documento: string | number;
     edad: string | number;
+    tipoFamiliar: string;
     primaTotalPersona: string;
     /** Una celda por cobertura del plan, en el mismo orden que `TarjetaCalculoPlan.coberturas`. */
     celdas: CeldaCalculoCobertura[];
@@ -1217,7 +1218,7 @@ export class CalculoService {
         modelo.planes = gruposPlanes.map(({ plan, asegurados }) => {
             const coberturas: any[] = plan ? this.planService.obtenerCoberturasPlan(plan) : [];
             const secuenciaPlan = plan ? `PLAN ${++numeroPlan} DE ${cantidadPlanesConAsegurados}` : 'SIN PLAN ASIGNADO';
-            const columnas = 3 + coberturas.length * 2;
+            const columnas = 4 + coberturas.length * 2;
             let primaTotalPlan = 0;
             const totalesPlanPorCobertura = new Map<string, { nombre: string; valorAsegurado: number; prima: number }>(
                 coberturas.map(cobertura => [cobertura.codigo, {
@@ -1254,6 +1255,9 @@ export class CalculoService {
                 return {
                     documento: asegurado.numeroDocumento || '—',
                     edad: asegurado.edad ?? '—',
+                    tipoFamiliar: asegurado.tipoAsegurado === 'Afiliado principal' || asegurado.tipoAsegurado === 'Empleado'
+                        ? 'Asegurado principal'
+                        : (asegurado.tipoAsegurado || (!plan?.generadoPorParentesco ? 'Asegurado principal' : '—')),
                     primaTotalPersona: formatearDinero(primaIndividual),
                     celdas
                 };
