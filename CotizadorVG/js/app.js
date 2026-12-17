@@ -2176,6 +2176,22 @@ async function exportarRelacionAseguradosExcel() {
 
     const libro = new ExcelJS.Workbook();
     const hoja = libro.addWorksheet('Relacion_Asegurados');
+    const coberturasPorCodigo = new Map();
+    estado.planes.forEach(plan => {
+        obtenerCoberturasPlan(plan).forEach(cobertura => {
+            if (!coberturasPorCodigo.has(cobertura.codigo)) {
+                coberturasPorCodigo.set(cobertura.codigo, cobertura);
+            }
+        });
+    });
+    estado.asegurados.forEach(asegurado => {
+        (asegurado.coberturas || []).forEach(cobertura => {
+            if (cobertura.activa && !coberturasPorCodigo.has(cobertura.codigo)) {
+                coberturasPorCodigo.set(cobertura.codigo, cobertura);
+            }
+        });
+    });
+    const coberturasRelacion = Array.from(coberturasPorCodigo.entries());
     const encabezados = [
         'Plan',
         'Numero_Documento',
@@ -2183,13 +2199,47 @@ async function exportarRelacionAseguradosExcel() {
         'Edad',
         'Valor_Asegurado_Vida',
         'Prima total por persona',
-        'Documento_Asegurado_Principal'
+        'Documento_Asegurado_Principal',
+        ...coberturasRelacion.map(([, cobertura]) =>
+            `Prima ${obtenerNombreComercialCobertura(cobertura.codigo)}`
+        )
     ];
     hoja.addRow(encabezados);
 
     estado.asegurados.forEach(asegurado => {
         const plan = estado.planes.find(item => item.id === asegurado.planId);
         const prima = calcularPrimaIndividual(asegurado);
+        const ajustesCredibilidad = obtenerAjustesCredibilidad();
+        const primasCobertura = coberturasRelacion.map(([codigo, coberturaCatalogo]) => {
+            const coberturaAsegurado = (asegurado.coberturas || [])
+                .find(cobertura => cobertura.codigo === codigo);
+            if (!coberturaAsegurado?.activa) return 0;
+            if (plan) {
+                const estaEnPlan = obtenerCoberturasPlan(plan).some(cobertura => cobertura.codigo === codigo);
+                if (!estaEnPlan) return 0;
+            }
+
+            const valorAsegurado = calcularValorAseguradoCobertura(coberturaCatalogo, asegurado);
+            if (valorAsegurado === null || valorAsegurado <= 0) return 0;
+
+            const cobertura = estado.coberturasCatalogo
+                .find(item => item.codigo === codigo) || coberturaCatalogo;
+            const deducible = obtenerDeducibleCoberturaPlan(plan, codigo);
+            const tasaCredibilidad = obtenerTasaComercialConCredibilidadCobertura(asegurado, codigo, ajustesCredibilidad);
+            if (tasaCredibilidad !== undefined) {
+                return Math.round(valorAsegurado * tasaCredibilidad * 100) / 100;
+            }
+
+            const tasaComercial = obtenerTasaPorEdad(cobertura, asegurado.edad, deducible, plan);
+            if (tasaComercial === undefined) return 0;
+            return calcularPrimaCobertura(
+                { codigo, codigoAmparo: cobertura.codigoAmparo, tasa: cobertura.tasa },
+                valorAsegurado,
+                asegurado.edad,
+                deducible,
+                plan
+            );
+        });
         hoja.addRow([
             plan?.nombre || '',
             String(asegurado.numeroDocumento || ''),
@@ -2197,7 +2247,8 @@ async function exportarRelacionAseguradosExcel() {
             Number(asegurado.edad) || '',
             obtenerValorAseguradoBase(asegurado) || 0,
             Number(prima) || 0,
-            esModalidadContributiva() ? String(asegurado.aseguradoPrincipal || '') : ''
+            esModalidadContributiva() ? String(asegurado.aseguradoPrincipal || '') : '',
+            ...primasCobertura
         ]);
     });
 
@@ -2208,12 +2259,16 @@ async function exportarRelacionAseguradosExcel() {
         { width: 8 },
         { width: 24 },
         { width: 24 },
-        { width: 30 }
+        { width: 30 },
+        ...coberturasRelacion.map(() => ({ width: 24 }))
     ];
     hoja.getColumn(2).numFmt = '@';
     hoja.getColumn(5).numFmt = '$ #,##0';
     hoja.getColumn(6).numFmt = '$ #,##0';
     hoja.getColumn(7).numFmt = '@';
+    coberturasRelacion.forEach((_, indice) => {
+        hoja.getColumn(8 + indice).numFmt = '$ #,##0';
+    });
     hoja.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
     hoja.getRow(1).fill = {
         type: 'pattern',
@@ -2224,7 +2279,7 @@ async function exportarRelacionAseguradosExcel() {
     hoja.views = [{ state: 'frozen', ySplit: 1 }];
     hoja.autoFilter = {
         from: 'A1',
-        to: `G${hoja.rowCount}`
+        to: `${hoja.getColumn(encabezados.length).letter}${hoja.rowCount}`
     };
 
     const contenido = await libro.xlsx.writeBuffer();
