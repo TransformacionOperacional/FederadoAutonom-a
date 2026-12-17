@@ -6189,6 +6189,11 @@ function renderizarAsignacionPlanes() {
     const cuerpoPlanesAsignados = document.getElementById('tbody-planes-asignados');
     const cuerpoAsignacion = document.getElementById('tbody-asignacion-planes');
     if (!cuerpoRangos || !cuerpoPlanesAsignados || !cuerpoAsignacion) return;
+    estado.planes.forEach(plan => {
+        if (plan.generadoPorParentesco && plan.soloFamiliares) {
+            plan.nombre = String(plan.nombre || '').replace(/\s+(?:—|-).*$/, ' — Grupo familiar');
+        }
+    });
     actualizarEstadoBotonReiniciarAsignacion();
     actualizarOpcionesFiltroAsignacion(
         'filtroAsignacionParentesco',
@@ -7137,7 +7142,7 @@ function crearPlanFiltradoPorParentesco(planBase, tipoAsegurado) {
     const plan = {
         id: generarUUID(),
         subgrupoId,
-        nombre: `${siguienteNombrePlan()} — ${tipoAsegurado}`,
+        nombre: `${siguienteNombrePlan()} — Grupo familiar`,
         planBaseId: planBase.id,
         generadoPorParentesco: true,
         soloFamiliares: separarFamiliares,

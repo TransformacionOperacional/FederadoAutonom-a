@@ -280,6 +280,11 @@ export class AsignacionService {
         // los planes base asignados directamente (por ejemplo, Plan A) como los
         // derivados por restricciones de edad o parentesco (por ejemplo, Plan B).
         const planesAsignados = estado.planes.filter((plan: any) => (plan.asegurados || []).length > 0);
+        planesAsignados.forEach((plan: any) => {
+            if (plan.generadoPorParentesco && plan.soloFamiliares) {
+                plan.nombre = String(plan.nombre || '').replace(/\s+(?:—|-).*$/, ' — Grupo familiar');
+            }
+        });
         const opcionesPlanes: OpcionPlanAsignacion[] = estado.planes.map((plan: any) => ({
             id: plan.id,
             nombre: this.obtenerNombreCortoPlan(plan)
@@ -1048,7 +1053,7 @@ export class AsignacionService {
         const plan = {
             id: generarUUID(),
             subgrupoId,
-            nombre: `${this.planService.siguienteNombrePlan()} — ${tipoAsegurado}`,
+            nombre: `${this.planService.siguienteNombrePlan()} — Grupo familiar`,
             planBaseId: planBase.id,
             generadoPorParentesco: true,
             soloFamiliares: separarFamiliares,
