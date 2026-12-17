@@ -2164,6 +2164,80 @@ async function exportarAseguradosExcel() {
     mostrarToast('Base de asegurados exportada en Excel.', 'success');
 }
 
+async function exportarRelacionAseguradosExcel() {
+    if (typeof ExcelJS === 'undefined') {
+        mostrarToast('La librería Excel no está disponible. Verifica tu conexión.', 'error');
+        return;
+    }
+    if (!estado.asegurados.length) {
+        mostrarToast('No hay asegurados para exportar.', 'warning');
+        return;
+    }
+
+    const libro = new ExcelJS.Workbook();
+    const hoja = libro.addWorksheet('Relacion_Asegurados');
+    const encabezados = [
+        'Plan',
+        'Numero_Documento',
+        'Tipo_Asegurado',
+        'Edad',
+        'Valor_Asegurado_Vida',
+        'Prima total por persona',
+        'Documento_Asegurado_Principal'
+    ];
+    hoja.addRow(encabezados);
+
+    estado.asegurados.forEach(asegurado => {
+        const plan = estado.planes.find(item => item.id === asegurado.planId);
+        const prima = calcularPrimaIndividual(asegurado);
+        hoja.addRow([
+            plan?.nombre || '',
+            String(asegurado.numeroDocumento || ''),
+            asegurado.tipoAsegurado || '',
+            Number(asegurado.edad) || '',
+            obtenerValorAseguradoBase(asegurado) || 0,
+            Number(prima) || 0,
+            esModalidadContributiva() ? String(asegurado.aseguradoPrincipal || '') : ''
+        ]);
+    });
+
+    hoja.columns = [
+        { width: 18 },
+        { width: 22 },
+        { width: 22 },
+        { width: 8 },
+        { width: 24 },
+        { width: 24 },
+        { width: 30 }
+    ];
+    hoja.getColumn(2).numFmt = '@';
+    hoja.getColumn(5).numFmt = '$ #,##0';
+    hoja.getColumn(6).numFmt = '$ #,##0';
+    hoja.getColumn(7).numFmt = '@';
+    hoja.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    hoja.getRow(1).fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FF1F4E78' }
+    };
+    hoja.getRow(1).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    hoja.views = [{ state: 'frozen', ySplit: 1 }];
+    hoja.autoFilter = {
+        from: 'A1',
+        to: `G${hoja.rowCount}`
+    };
+
+    const contenido = await libro.xlsx.writeBuffer();
+    const enlace = document.createElement('a');
+    enlace.href = URL.createObjectURL(new Blob([contenido], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    }));
+    enlace.download = 'Relacion_Asegurados_VidaGrupo.xlsx';
+    enlace.click();
+    URL.revokeObjectURL(enlace.href);
+    mostrarToast('Relación de asegurados exportada en Excel.', 'success');
+}
+
 function exportarSubgrupos() {
     let csv = 'Subgrupo,Coberturas,Cantidad Asegurados,Planes,Prima Total\n';
     
@@ -3935,6 +4009,7 @@ function setupEventListeners() {
         limitarValorAseguradoEnCampo(evento.target);
     });
     document.getElementById('btnExportarAseguradosAlt')?.addEventListener('click', exportarAseguradosExcel);
+    document.getElementById('btnExportarRelacionAsegurados')?.addEventListener('click', exportarRelacionAseguradosExcel);
     document.getElementById('btnExportarAseguradosFinal')?.addEventListener('click', exportarAsegurados);
     document.getElementById('btnExportarCSVSubgrupos')?.addEventListener('click', exportarSubgrupos);
     document.getElementById('btnExportarCSVPlanes')?.addEventListener('click', exportarPlanes);

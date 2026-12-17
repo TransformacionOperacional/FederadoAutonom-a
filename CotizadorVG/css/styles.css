@@ -1827,6 +1827,28 @@ textarea {
     background: #165540;
 }
 
+.btn-excel {
+    background: #198754;
+    color: var(--color-white);
+}
+
+.btn-excel:hover:not(:disabled) {
+    background: #146C43;
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
+}
+
+.btn-pdf {
+    background: #C62828;
+    color: var(--color-white);
+}
+
+.btn-pdf:hover:not(:disabled) {
+    background: #9F1D20;
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
+}
+
 .btn-outline {
     background: transparent;
     color: var(--color-primary);
