@@ -6397,6 +6397,7 @@ function actualizarContadorSeleccionAsignacion() {
     const contador = document.getElementById('contadorSeleccionAsignacion');
     const boton = document.getElementById('btnReasignarSeleccionados');
     const seleccionarTodos = document.getElementById('seleccionarTodosAsignacion');
+    const botonSeleccionarTodos = document.getElementById('btnSeleccionarTodosAsignacion');
     if (contador) contador.textContent = `${seleccionados} seleccionado${seleccionados === 1 ? '' : 's'}`;
     if (boton) boton.disabled = seleccionados === 0;
     if (seleccionarTodos) {
@@ -6404,6 +6405,12 @@ function actualizarContadorSeleccionAsignacion() {
         const marcados = filtrados.filter(asegurado => seleccionAsignacionIds.has(asegurado.id)).length;
         seleccionarTodos.checked = filtrados.length > 0 && marcados === filtrados.length;
         seleccionarTodos.indeterminate = marcados > 0 && !seleccionarTodos.checked;
+        if (botonSeleccionarTodos) {
+            const todosMarcados = seleccionarTodos.checked;
+            botonSeleccionarTodos.textContent = todosMarcados ? '☑ Deseleccionar todos' : '☑ Seleccionar todos';
+            botonSeleccionarTodos.onclick = () => seleccionarTodosAsignacionPlanes(!todosMarcados);
+            botonSeleccionarTodos.disabled = filtrados.length === 0;
+        }
     }
 }
 

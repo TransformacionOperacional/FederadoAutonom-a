@@ -53,6 +53,9 @@
     <div style="overflow-x:auto;">
         <div class="asignacion-planes-acciones">
             <span id="contadorSeleccionAsignacion" aria-live="polite">{{ v.textoContador }}</span>
+            <button class="btn btn-primary btn-small btn-seleccionar-todos" id="btnSeleccionarTodosAsignacion" type="button" (click)="asignacion.seleccionarTodosAsignacionPlanes(!v.todosMarcados)">
+                {{ v.todosMarcados ? '☑ Deseleccionar todos' : '☑ Seleccionar todos' }}
+            </button>
             <button class="btn btn-outline btn-small" id="btnLimpiarFiltrosAsignacion" type="button" (click)="asignacion.limpiarFiltrosAsignacionPlanes()">Limpiar filtros</button>
             <button class="btn btn-accent btn-small btn-reasignar-seleccionados" id="btnReasignarSeleccionados" type="button" [disabled]="!v.haySeleccion" (click)="asignacion.abrirReasignacionSeleccionados()">↻ Reasignar seleccionados</button>
         </div>

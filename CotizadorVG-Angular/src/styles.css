@@ -1170,6 +1170,7 @@ textarea {
     display: flex;
     align-items: center;
     justify-content: flex-end;
+    flex-wrap: wrap;
     gap: 12px;
     margin: 8px 0 -4px;
     font-size: 13px;
@@ -1188,6 +1189,22 @@ textarea {
 }
 
 .btn-reasignar-seleccionados:disabled {
+    box-shadow: none;
+    opacity: 0.55;
+}
+
+.btn-seleccionar-todos {
+    min-width: 150px;
+    font-weight: 700;
+    box-shadow: 0 3px 8px rgba(0, 102, 204, 0.22);
+}
+
+.btn-seleccionar-todos:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 5px 12px rgba(0, 102, 204, 0.3);
+}
+
+.btn-seleccionar-todos:disabled {
     box-shadow: none;
     opacity: 0.55;
 }
