@@ -1288,8 +1288,8 @@ export class CalculoService {
                     encabezadoPrima: `Prima ${nombresComerciales[indice]}`
                 })),
                 idListado: `listado-asegurados-${plan?.id}`,
-                textoBotonVer: `Ver asegurados (${asegurados.length})`,
-                textoBotonOcultar: 'Ocultar asegurados',
+                textoBotonVer: `Ver detalle por asegurado (${asegurados.length})`,
+                textoBotonOcultar: 'Ocultar detalle por asegurado',
                 filas,
                 etiquetaTotalesCobertura: `Totales por cobertura ${plan?.nombre || ''}`,
                 totalesCobertura: coberturas.map(cobertura => {

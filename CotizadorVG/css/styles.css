@@ -613,6 +613,17 @@ textarea {
 
 .calculos-toggle-asegurados {
     margin-top: 8px;
+    min-height: 38px;
+    padding: 9px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    border-radius: 7px;
+    box-shadow: 0 3px 8px rgba(0, 102, 204, 0.25);
+}
+
+.calculos-toggle-asegurados:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 5px 12px rgba(0, 102, 204, 0.32);
 }
 
 .tabla-calculos tbody[data-calculos-plan][hidden] {

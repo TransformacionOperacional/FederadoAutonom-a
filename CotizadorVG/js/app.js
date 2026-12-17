@@ -3009,8 +3009,8 @@ function configurarPaginacionCalculos() {
             renderizarPaginaCalculosPlan(listado.dataset.calculosPlan);
             botonListado.setAttribute('aria-expanded', String(expandido));
             botonListado.textContent = expandido
-                ? 'Ocultar asegurados'
-                : `Ver asegurados (${botonListado.dataset.cantidadAsegurados})`;
+                ? 'Ocultar detalle por asegurado'
+                : `Ver detalle por asegurado (${botonListado.dataset.cantidadAsegurados})`;
             return;
         }
 
@@ -3178,7 +3178,7 @@ function renderizarTablaCalculos(mostrarSinCredibilidad = false) {
         }).join('')}</tr>`;
         return `<section class="calculos-plan-card calculos-plan-bloque">
             <header class="calculos-plan-header">
-                <div><span class="calculos-plan-secuencia">${secuenciaPlan}</span><strong>${plan?.nombre || 'Sin plan asignado'}</strong><span>${plan ? `${asegurados.length} asegurado(s) · ${coberturas.map(cobertura => obtenerNombreComercialCobertura(cobertura.codigo)).join(', ')}` : 'Asigna estos asegurados a un plan para calcular sus coberturas.'}</span>${plan ? `<button class="btn btn-outline btn-small calculos-toggle-asegurados" type="button" data-accion-calculos="toggle-asegurados" data-cantidad-asegurados="${asegurados.length}" aria-expanded="false" aria-controls="listado-asegurados-${plan.id}">Ver asegurados (${asegurados.length})</button>` : ''}</div>
+                <div><span class="calculos-plan-secuencia">${secuenciaPlan}</span><strong>${plan?.nombre || 'Sin plan asignado'}</strong><span>${plan ? `${asegurados.length} asegurado(s) · ${coberturas.map(cobertura => obtenerNombreComercialCobertura(cobertura.codigo)).join(', ')}` : 'Asigna estos asegurados a un plan para calcular sus coberturas.'}</span>${plan ? `<button class="btn btn-primary btn-small calculos-toggle-asegurados" type="button" data-accion-calculos="toggle-asegurados" data-cantidad-asegurados="${asegurados.length}" aria-expanded="false" aria-controls="listado-asegurados-${plan.id}">Ver detalle por asegurado (${asegurados.length})</button>` : ''}</div>
                 <div class="calculos-plan-total">
                     <div><span>Prima total del plan</span><strong>${plan ? formatearDinero(primaTotalPlan) : '—'}</strong></div>
                     <div><span>Prima ${estado.poliza.formaPago || 'Anual'} por asegurado</span><strong>${plan ? formatearPrimaPorAsegurado(primaTotalPlan, asegurados.length) : '—'}</strong></div>

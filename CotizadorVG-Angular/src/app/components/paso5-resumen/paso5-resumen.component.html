@@ -55,7 +55,7 @@
                                 <strong>{{ tarjeta.titulo }}</strong>
                                 <span>{{ tarjeta.descripcion }}</span>
                                 @if (tarjeta.tieneTabla) {
-                                    <button class="btn btn-outline btn-small calculos-toggle-asegurados" type="button"
+                                    <button class="btn btn-primary btn-small calculos-toggle-asegurados" type="button"
                                             [attr.aria-expanded]="pagina.listadoVisible"
                                             [attr.aria-controls]="tarjeta.idListado"
                                             (click)="alternarListado(tarjeta.llave)">
