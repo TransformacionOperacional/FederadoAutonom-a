@@ -2197,9 +2197,9 @@ async function exportarRelacionAseguradosExcel() {
         'Numero_Documento',
         'Tipo_Asegurado',
         'Edad',
+        'Documento_Asegurado_Principal',
         'Valor_Asegurado_Vida',
         'Prima total por persona',
-        'Documento_Asegurado_Principal',
         ...coberturasRelacion.map(([, cobertura]) =>
             `Prima ${obtenerNombreComercialCobertura(cobertura.codigo)}`
         )
@@ -2245,9 +2245,9 @@ async function exportarRelacionAseguradosExcel() {
             String(asegurado.numeroDocumento || ''),
             asegurado.tipoAsegurado || '',
             Number(asegurado.edad) || '',
+            esModalidadContributiva() ? String(asegurado.aseguradoPrincipal || '') : '',
             obtenerValorAseguradoBase(asegurado) || 0,
             Number(prima) || 0,
-            esModalidadContributiva() ? String(asegurado.aseguradoPrincipal || '') : '',
             ...primasCobertura
         ]);
     });
@@ -2257,15 +2257,15 @@ async function exportarRelacionAseguradosExcel() {
         { width: 22 },
         { width: 22 },
         { width: 8 },
-        { width: 24 },
-        { width: 24 },
         { width: 30 },
+        { width: 24 },
+        { width: 24 },
         ...coberturasRelacion.map(() => ({ width: 24 }))
     ];
     hoja.getColumn(2).numFmt = '@';
-    hoja.getColumn(5).numFmt = '$ #,##0';
+    hoja.getColumn(5).numFmt = '@';
     hoja.getColumn(6).numFmt = '$ #,##0';
-    hoja.getColumn(7).numFmt = '@';
+    hoja.getColumn(7).numFmt = '$ #,##0';
     coberturasRelacion.forEach((_, indice) => {
         hoja.getColumn(8 + indice).numFmt = '$ #,##0';
     });
